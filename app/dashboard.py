@@ -1,0 +1,1228 @@
+"""Darts Advanced Analytics Dashboard — Editorial Dark-Blue Edition.
+
+Starten mit:
+    uv run streamlit run app/dashboard.py
+"""
+
+from __future__ import annotations
+
+import duckdb
+import plotly.express as px
+import plotly.graph_objects as go
+import polars as pl
+import streamlit as st
+
+from darts_stats.config import SILVER_DIR
+from darts_stats.db import query_pl
+from darts_stats.metrics.bonus_metrics import (
+    bounce_back_tilt_index,
+    pdc_power_scoring_and_control,
+)
+from darts_stats.metrics.functional_double import functional_double_rate
+from darts_stats.metrics.match_rating import player_match_rating_v1
+from darts_stats.metrics.open_data_insights import favorite_doubles_profile
+from darts_stats.metrics.opponent_effect import opponent_over_underperformance
+from darts_stats.metrics.opponent_reaction import (
+    punish_weak_opponent_visit,
+    response_to_strong_opponent_visit,
+)
+from darts_stats.metrics.pressure_checkout import (
+    pressure_checkout_buckets,
+    pressure_checkout_summary,
+)
+from darts_stats.metrics.punish_missed_double import punish_after_opponent_missed_double
+
+st.set_page_config(
+    page_title="Darts Analytics Studio",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# -----------------------------------------------------------------------------
+# EDITORIAL DARK-BLUE THEME (kein Standard-Template, keine Emojis)
+# -----------------------------------------------------------------------------
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    html, body, [class*="css"] {
+        font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    }
+    .stApp {
+        background: radial-gradient(ellipse at 18% 0%, #111D38 0%, #070B14 52%, #050810 100%);
+    }
+    section[data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #0B1222 0%, #070B14 100%);
+        border-right: 1px solid rgba(96, 165, 250, 0.14);
+    }
+    .header-kicker {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #60A5FA;
+        margin-bottom: 0.2rem;
+    }
+    .header-title {
+        font-size: 1.95rem;
+        font-weight: 700;
+        color: #F8FAFC;
+        letter-spacing: -0.025em;
+        margin: 0 0 0.25rem 0;
+        line-height: 1.15;
+    }
+    .header-sub {
+        font-size: 0.92rem;
+        color: #94A3B8;
+        margin-bottom: 1.1rem;
+    }
+    .filter-pill-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-bottom: 1.1rem;
+    }
+    .filter-pill {
+        background: rgba(30, 58, 138, 0.24);
+        border: 1px solid rgba(96, 165, 250, 0.25);
+        color: #BFDBFE;
+        font-size: 0.75rem;
+        font-weight: 500;
+        padding: 0.22rem 0.65rem;
+        border-radius: 999px;
+        letter-spacing: 0.01em;
+    }
+    .section-kicker {
+        font-size: 0.70rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #60A5FA;
+        margin-bottom: 0.1rem;
+    }
+    .section-title {
+        font-size: 1.18rem;
+        font-weight: 600;
+        color: #F1F5F9;
+        margin: 0 0 0.2rem 0;
+    }
+    .section-note {
+        font-size: 0.84rem;
+        color: #94A3B8;
+        margin-bottom: 0.6rem;
+    }
+    div[data-testid="stMetric"] {
+        background: linear-gradient(155deg, rgba(15, 23, 42, 0.92), rgba(11, 18, 34, 0.96));
+        border: 1px solid rgba(96, 165, 250, 0.18);
+        border-top: 2px solid #3B82F6;
+        border-radius: 0.55rem;
+        padding: 0.9rem 1.05rem;
+        font-variant-numeric: tabular-nums;
+    }
+    div[data-testid="stMetric"] label {
+        color: #94A3B8 !important;
+        font-size: 0.76rem !important;
+        font-weight: 600 !important;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+    div[data-testid="stMetric"] [data-testid="stMetricValue"] {
+        color: #F8FAFC !important;
+        font-size: 1.45rem !important;
+        font-weight: 700 !important;
+    }
+    button[data-baseweb="tab"] {
+        font-size: 0.86rem !important;
+        font-weight: 600 !important;
+        color: #94A3B8 !important;
+        letter-spacing: 0.01em;
+        padding-bottom: 0.65rem !important;
+    }
+    button[data-baseweb="tab"][aria-selected="true"] {
+        color: #93C5FD !important;
+    }
+    div[data-testid="stPopover"] button {
+        border: 1px solid rgba(96, 165, 250, 0.30) !important;
+        background: rgba(15, 23, 42, 0.85) !important;
+        color: #93C5FD !important;
+        font-size: 0.78rem !important;
+        font-weight: 600 !important;
+        padding: 0.25rem 0.75rem !important;
+    }
+    div[data-testid="stPopover"] button:hover {
+        border-color: #60A5FA !important;
+        color: #F8FAFC !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+def style_fig(fig: go.Figure, height: int = 440) -> go.Figure:
+    """Einheitliches dunkles Editorial-Blue-Design fuer alle Plotly-Charts."""
+    fig.update_layout(
+        template="plotly_dark",
+        height=height,
+        paper_bgcolor="rgba(11, 18, 34, 0.82)",
+        plot_bgcolor="rgba(7, 11, 20, 0.72)",
+        font={"family": "Inter, Segoe UI, sans-serif", "color": "#CBD5E1", "size": 12},
+        title={"font": {"size": 14, "color": "#F8FAFC"}, "x": 0.01},
+        margin={"l": 18, "r": 18, "t": 48, "b": 22},
+        xaxis={
+            "gridcolor": "rgba(148, 163, 184, 0.09)",
+            "zerolinecolor": "rgba(148, 163, 184, 0.24)",
+            "linecolor": "rgba(148, 163, 184, 0.14)",
+        },
+        yaxis={
+            "gridcolor": "rgba(148, 163, 184, 0.09)",
+            "zerolinecolor": "rgba(148, 163, 184, 0.24)",
+            "linecolor": "rgba(148, 163, 184, 0.14)",
+        },
+        legend={
+            "bgcolor": "rgba(11, 18, 34, 0.65)",
+            "bordercolor": "rgba(96, 165, 250, 0.16)",
+            "borderwidth": 1,
+            "font": {"size": 11},
+        },
+        hoverlabel={
+            "bgcolor": "#0F172A",
+            "bordercolor": "#3B82F6",
+            "font": {"color": "#F8FAFC", "size": 12},
+        },
+    )
+    return fig
+
+
+def section_header(kicker: str, title: str, subtitle: str, explain_md: str) -> None:
+    """Eleganter Abschnitts-Header mit integriertem Explain-Popover (nativ gerendertes Markdown)."""
+    c_title, c_pop = st.columns([5.5, 1.0], vertical_alignment="center")
+    with c_title:
+        st.markdown(
+            f'<div class="section-kicker">{kicker}</div>'
+            f'<div class="section-title">{title}</div>'
+            f'<div class="section-note">{subtitle}</div>',
+            unsafe_allow_html=True,
+        )
+    with c_pop, st.popover("Explain", width="stretch"):
+        st.markdown(explain_md)
+
+
+@st.cache_resource
+def get_db() -> duckdb.DuckDBPyConnection:
+    """Erstellt eine In-Memory-DuckDB mit Views direkt auf 02_silver/*.parquet (keine Datei-Locks!)."""
+    parquet_files = sorted(SILVER_DIR.glob("*.parquet"))
+    if not parquet_files:
+        st.error(
+            f"Keine Silver-Parquet-Dateien in `{SILVER_DIR}` gefunden. "
+            "Bitte fuehre zuerst `uv run python -m darts_stats.pipeline` aus."
+        )
+        st.stop()
+    con = duckdb.connect(":memory:")
+    for pq in parquet_files:
+        tbl = pq.stem
+        pq_sql = str(pq).replace("\\", "/")
+        con.execute(f"CREATE OR REPLACE VIEW {tbl} AS SELECT * FROM read_parquet('{pq_sql}')")
+    return con
+
+
+def get_available_seasons(con: duckdb.DuckDBPyConnection) -> list[int]:
+    df = query_pl(
+        con,
+        "SELECT DISTINCT season FROM open_player_seasons WHERE season IS NOT NULL ORDER BY season DESC",
+    )
+    return [int(s) for s in df["season"].to_list()]
+
+
+def get_stage2_players(con: duckdb.DuckDBPyConnection) -> list[str]:
+    df = query_pl(
+        con,
+        "SELECT player_name FROM visits GROUP BY player_name ORDER BY MIN(player_rank), player_name",
+    )
+    return df["player_name"].to_list()
+
+
+def filter_displayed_players(
+    df: pl.DataFrame,
+    allowed_players: set[str],
+    max_display_rank: int | None,
+    selected_players: list[str],
+    name_col: str = "player_name",
+) -> pl.DataFrame:
+    out = df.filter(pl.col(name_col).is_in(allowed_players))
+    if max_display_rank is not None and "world_rank" in out.columns:
+        out = out.filter(pl.col("world_rank") <= max_display_rank)
+    if selected_players:
+        out = out.filter(pl.col(name_col).is_in(selected_players))
+    return out
+
+
+def main() -> None:
+    con = get_db()
+
+    # -------------------------------------------------------------------------
+    # SIDEBAR: KLARE TRENNUNG VON DATENBASIS-FILTERN & ANZEIGE-FILTERN
+    # -------------------------------------------------------------------------
+    st.sidebar.markdown('<div class="header-kicker">Filter-Kontrolle</div>', unsafe_allow_html=True)
+
+    # 1) Turnier- & Zeit-Scope (Datenbasis)
+    st.sidebar.markdown("**1. Turnier- & Zeit-Basis**")
+    tour_label_map = {
+        "Alle Turniere": "all",
+        "Nur Major-Turniere": "majors",
+        "Nur TV-Turniere (inkl. Majors & ET)": "tv",
+        "Nur Floor / ProTour": "floor",
+    }
+    selected_tour_label = st.sidebar.selectbox(
+        "Turnier-Kategorie",
+        options=list(tour_label_map.keys()),
+        index=0,
+    )
+    tournament_scope = tour_label_map[selected_tour_label]
+
+    seasons = get_available_seasons(con)
+    season_options: list[str | int] = ["Alle Jahre"] + seasons
+    selected_season_opt = st.sidebar.selectbox(
+        "Jahr / Saison (PDC Open Data)",
+        options=season_options,
+        index=1 if len(season_options) > 1 else 0,
+    )
+    selected_season: int | None = (
+        None if selected_season_opt == "Alle Jahre" else int(selected_season_opt)
+    )
+
+    # 2) Gegner-Qualitaet (WER fliesst in die Berechnung ein?)
+    st.sidebar.markdown("**2. Gegner-Qualitaet (Datenbasis)**")
+    rank_map = {
+        "Alle Gegner": None,
+        "Nur gegen Top 8": 8,
+        "Nur gegen Top 16": 16,
+        "Nur gegen Top 20": 20,
+        "Nur gegen Top 32": 32,
+    }
+    selected_opp_rank_label = st.sidebar.selectbox(
+        "Einbezogene Gegner (Order of Merit)",
+        options=list(rank_map.keys()),
+        index=0,
+        help="Steuert, welche Spiele in die Kennzahlen einfliessen (z. B. nur Duelle gegen Top-16- oder Top-20-Spieler).",
+    )
+    max_opp_rank = rank_map[selected_opp_rank_label]
+
+    # 3) Angezeigte Spieler (Fokus)
+    st.sidebar.markdown("**3. Angezeigte Spieler (Fokus)**")
+    display_rank_map = {
+        "Alle Spieler": None,
+        "Top 8 Weltrangliste": 8,
+        "Top 16 Weltrangliste": 16,
+        "Top 20 Weltrangliste": 20,
+        "Top 32 Weltrangliste": 32,
+        "Top 64 Weltrangliste (PDC Open Data)": 64,
+    }
+    selected_disp_rank_label = st.sidebar.selectbox(
+        "Ranglisten-Filter (angezeigte Spieler)",
+        options=list(display_rank_map.keys()),
+        index=0,
+    )
+    max_display_rank = display_rank_map[selected_disp_rank_label]
+
+    min_avg = st.sidebar.slider(
+        "Min. 3-Dart-Average",
+        min_value=75.0,
+        max_value=102.0,
+        value=85.0,
+        step=0.5,
+    )
+
+    min_matches = st.sidebar.slider(
+        "Min. Spiele (Stichprobe)",
+        min_value=1,
+        max_value=40,
+        value=5,
+        step=1,
+        help="Mindestanzahl an Matches im gewaehlten Turnier- & Gegner-Filter.",
+    )
+
+    all_s2_players = get_stage2_players(con)
+    selected_players = st.sidebar.multiselect(
+        "Einzelne Spieler herausgreifen (leer = alle)",
+        options=all_s2_players,
+        default=[],
+    )
+
+    st.sidebar.divider()
+    st.sidebar.caption(
+        "Datenbasis: Echte PDC Open Data (bis 2026, inkl. Order of Merit & Major-Splits) "
+        "sowie auf echten 2026er PDC-Top-32-Parametern kalibrierte Match- & Visit-Logs."
+    )
+
+    # -------------------------------------------------------------------------
+    # HEADER & ACTIVE FILTER PILLS
+    # -------------------------------------------------------------------------
+    st.markdown(
+        '<div class="header-kicker">Performance Telemetry • Stage 1 & Stage 2</div>'
+        '<div class="header-title">Darts Analytics Studio</div>'
+        '<div class="header-sub">Kontextbasierte Metriken fuer Gegner-Einfluss, Druck-Resilienz, '
+        'Punish-Effizienz und Match-Qualitaet.</div>',
+        unsafe_allow_html=True,
+    )
+
+    pills = [
+        f"Turnier: {selected_tour_label}",
+        f"Gegner-Basis: {selected_opp_rank_label}",
+        f"Spieler-Fokus: {selected_disp_rank_label}",
+        f"Min. Avg: {min_avg:.1f}",
+        f"Min. Spiele: {min_matches}",
+        f"PDC-Jahr: {selected_season_opt}",
+    ]
+    st.markdown(
+        '<div class="filter-pill-bar">'
+        + "".join(f'<span class="filter-pill">{p}</span>' for p in pills)
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+
+    # -------------------------------------------------------------------------
+    # LIVE-ABFRAGEN (ALLE CHARTS REAGIEREN SOFORT AUF ALLE FILTER)
+    # -------------------------------------------------------------------------
+    df_rating_all = player_match_rating_v1(
+        con,
+        min_visits=20,
+        min_matches=min_matches,
+        tournament_scope=tournament_scope,
+        max_opp_rank=max_opp_rank,
+    )
+    allowed_s2_players = set(
+        df_rating_all.filter(pl.col("overall_avg") >= min_avg)["player_name"].to_list()
+    )
+
+    df_rating = filter_displayed_players(
+        df_rating_all, allowed_s2_players, max_display_rank, selected_players
+    )
+    df_opp = filter_displayed_players(
+        opponent_over_underperformance(
+            con,
+            min_matches=min_matches,
+            tournament_scope=tournament_scope,
+            max_opp_rank=max_opp_rank,
+        ),
+        allowed_s2_players,
+        max_display_rank,
+        selected_players,
+    )
+    df_func = filter_displayed_players(
+        functional_double_rate(
+            con,
+            min_double_visits=max(5, min_matches * 2),
+            tournament_scope=tournament_scope,
+            max_opp_rank=max_opp_rank,
+            min_matches=min_matches,
+        ),
+        allowed_s2_players,
+        max_display_rank,
+        selected_players,
+    )
+    df_punish = filter_displayed_players(
+        punish_after_opponent_missed_double(
+            con,
+            min_punish_double_visits=max(3, min_matches),
+            tournament_scope=tournament_scope,
+            max_opp_rank=max_opp_rank,
+            min_matches=min_matches,
+        ),
+        allowed_s2_players,
+        max_display_rank,
+        selected_players,
+    )
+    df_tilt = filter_displayed_players(
+        bounce_back_tilt_index(
+            con,
+            low_threshold=45,
+            min_low_events=max(3, min_matches),
+            tournament_scope=tournament_scope,
+            max_opp_rank=max_opp_rank,
+            min_matches=min_matches,
+        ),
+        allowed_s2_players,
+        max_display_rank,
+        selected_players,
+    )
+    df_pdc_power = pdc_power_scoring_and_control(
+        con,
+        season=selected_season,
+        tournament_scope=tournament_scope,
+        max_world_rank=max_display_rank,
+        min_matches=min_matches,
+        min_est_avg=min_avg,
+    )
+    if selected_players:
+        df_pdc_power = df_pdc_power.filter(pl.col("name").is_in(selected_players))
+
+    # KPI-Leiste
+    k1, k2, k3, k4 = st.columns(4)
+    if len(df_rating) > 0:
+        r0 = df_rating.row(0, named=True)
+        k1.metric("Top Match Rating v1", f"{r0['match_rating_v1']:.1f} / 100", r0["player_name"])
+    else:
+        k1.metric("Top Match Rating v1", "—", "Filter lockern")
+
+    if len(df_opp) > 0:
+        o0 = df_opp.row(0, named=True)
+        k2.metric(
+            "Gegner-Avg-Effekt",
+            f"{o0['over_under_quotient']:.3f} ({o0['avg_delta_pts']:+.2f})",
+            o0["player_name"],
+        )
+    else:
+        k2.metric("Gegner-Avg-Effekt", "—", "Filter lockern")
+
+    if len(df_punish) > 0:
+        p0 = df_punish.row(0, named=True)
+        k3.metric("Top Punish Score", f"{p0['punish_score']:.1f} / 100", p0["player_name"])
+    else:
+        k3.metric("Top Punish Score", "—", "Filter lockern")
+
+    if len(df_pdc_power) > 0:
+        cl_val = df_pdc_power.filter(
+            pl.col("clutch_delta_pp").is_not_null() & (pl.col("clutch_attempts") >= 8)
+        ).sort("clutch_delta_pp", descending=True)
+        if len(cl_val) > 0:
+            c0 = cl_val.row(0, named=True)
+            k4.metric(
+                f"PDC Clutch-Delta ({selected_season_opt})",
+                f"{c0['clutch_delta_pp']:+.1f} pp",
+                c0["name"],
+            )
+        else:
+            k4.metric("PDC Clutch-Delta", "—", "Zu wenig Clutch-Darts")
+    else:
+        k4.metric("PDC Clutch-Delta", "—", "Filter lockern")
+
+    st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
+
+    # -------------------------------------------------------------------------
+    # 6 KLARE TABS OHNE EMOJIS
+    # -------------------------------------------------------------------------
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
+        [
+            "Match Rating v1",
+            "Gegner-Effekt (Avg & Checkout)",
+            "Druck-Swing & Functional Double",
+            "Punish nach Gegner-Doppelfehler",
+            "Reaktion auf Gegner-Aufnahmen",
+            "Echte PDC Open Data",
+        ]
+    )
+
+    # =========================================================================
+    # TAB 1: MATCH RATING V1
+    # =========================================================================
+    with tab1:
+        section_header(
+            "Stufe 2 • Multi-Faktor-Rating",
+            "Match Rating v1 (0–100)",
+            "Gewichtete Leistungsbewertung aus Unpressured Scoring, Functional Finishing, Clutch und Konstanz.",
+            """
+            **Was misst das Match Rating v1?**
+            Ein kontextbasiertes Rating von **0 bis 100**, das vier Saeulen kombiniert:
+            - **40 % Unpressured Scoring:** 3-Dart-Average bei Restscore `> 170` (ohne Doppel-Pech).
+            - **30 % Finishing-Effizienz:** Functional Doppelquote (Checkouts pro Doppel-Aufnahme).
+            - **20 % Clutch-Faktor:** Functional Doppelquote unter Druck (Gegner `< 100` oder Deciding Leg).
+            - **10 % Konstanz / Floor:** Anteil `100+`-Aufnahmen minus Ausreisser `< 45` im Scoring.
+
+            **Filter:** Reagiert live auf Turnier-Kategorie (`Nur Majors`), Gegner-Qualitaet (`vs. Top 16`) und Min. Spiele.
+            """,
+        )
+        if len(df_rating) == 0:
+            st.info("Keine Spieler fuer die aktuellen Filter gefunden. Bitte Min. Spiele oder Average etwas lockern.")
+        else:
+            fig_mr = px.bar(
+                df_rating.head(20).to_pandas(),
+                x="match_rating_v1",
+                y="player_name",
+                orientation="h",
+                color="match_rating_v1",
+                color_continuous_scale=[[0, "#1E3A8A"], [0.5, "#3B82F6"], [1, "#93C5FD"]],
+                text="match_rating_v1",
+                title="Top Spieler nach Match Rating v1",
+                labels={"match_rating_v1": "Match Rating v1", "player_name": ""},
+                hover_data=[
+                    "world_rank",
+                    "matches_played",
+                    "overall_avg",
+                    "scoring_avg_gt170",
+                    "functional_double_pct",
+                    "clutch_func_dbl_pct",
+                ],
+            )
+            fig_mr.update_layout(yaxis={"categoryorder": "total ascending"})
+            st.plotly_chart(style_fig(fig_mr, height=480), width="stretch")
+
+            section_header(
+                "Profilvergleich",
+                "4-Saeulen-Radar",
+                "Direkter Vergleich der Staerken- und Schwaechenprofile ausgewaehlter Spieler.",
+                """
+                **Lesart:**
+                - **Scoring (>170)** & **Konstanz** zeigen die rohe Scoring-Dominanz.
+                - **Finishing** & **Clutch** zeigen, wer enge Legs und Drucksituationen entscheidet.
+                """,
+            )
+            default_radar = df_rating["player_name"].head(3).to_list()
+            radar_players = st.multiselect(
+                "Spieler im Radar vergleichen (max. 5):",
+                options=df_rating["player_name"].to_list(),
+                default=default_radar,
+                max_selections=5,
+            )
+            if radar_players:
+                categories = ["Scoring (>170)", "Finishing (Func.)", "Clutch", "Konstanz"]
+                palette = ["#60A5FA", "#34D399", "#A78BFA", "#F472B6", "#FBBF24"]
+                fig_rad = go.Figure()
+                for i, pname in enumerate(radar_players):
+                    row = df_rating.filter(pl.col("player_name") == pname).row(0, named=True)
+                    vals = [
+                        row["rating_scoring"],
+                        row["rating_finishing"],
+                        row["rating_clutch"],
+                        row["rating_consistency"],
+                    ]
+                    fig_rad.add_trace(
+                        go.Scatterpolar(
+                            r=vals + [vals[0]],
+                            theta=categories + [categories[0]],
+                            fill="toself",
+                            line={"color": palette[i % len(palette)], "width": 2},
+                            name=f"#{row['world_rank']} {pname} ({row['match_rating_v1']:.1f})",
+                        )
+                    )
+                fig_rad.update_layout(
+                    polar={
+                        "bgcolor": "rgba(7, 11, 20, 0.72)",
+                        "radialaxis": {
+                            "visible": True,
+                            "range": [0, 100],
+                            "gridcolor": "rgba(96, 165, 250, 0.18)",
+                        },
+                        "angularaxis": {"gridcolor": "rgba(96, 165, 250, 0.18)"},
+                    }
+                )
+                st.plotly_chart(style_fig(fig_rad, height=420), width="stretch")
+
+            with st.expander("Datentabelle: Match Rating v1", expanded=False):
+                st.dataframe(df_rating.to_pandas(), width="stretch", hide_index=True)
+
+    # =========================================================================
+    # TAB 2: GEGNER-EFFEKT (AVERAGE & CHECKOUT-QUOTE)
+    # =========================================================================
+    with tab2:
+        section_header(
+            "Stufe 1 • Gegner-Impact (Average & Doppelquote)",
+            "Gegner Over-/Underperformance gegen Spieler A",
+            "Misst, wie stark Average und Checkout-Quote der Gegner gegen Spieler A von ihrem eigenen Jahresschnitt abweichen.",
+            """
+            **Wie wird gerechnet (ohne Selbst-Leakage)?**
+            Fuer jedes Match von Spieler A gegen Gegner B wird B's Leistung gegen A mit B's eigenem
+            Jahresschnitt aus *allen anderen Matches* verglichen (gewichtet nach gespielten Legs bzw. Doppel-Darts):
+            - **Average-Quotient** = `Gegner-Avg gegen A / Gegner-Jahres-Avg`
+            - **Checkout-Quotient** = `Gegner-Doppelquote gegen A / Gegner-Jahres-Doppelquote`
+
+            **Interpretation:**
+            - **Quotient `< 1.00` (negatives Delta):** Gegner spielen **schwaecher** als normal gegen Spieler A.
+            - **Quotient `> 1.00` (positives Delta):** Gegner spielen **besser** als normal gegen Spieler A.
+
+            **Tipp:** Nutze links **Turnier-Kategorie = Nur Major-Turniere** und **Einbezogene Gegner = Nur gegen Top 20 / Top 32**!
+            """,
+        )
+        if len(df_opp) == 0:
+            st.info("Keine Daten fuer diese Kombination aus Turnier-, Gegner-Ranglisten- und Min.-Spiele-Filter.")
+        else:
+            c_left, c_right = st.columns(2, gap="large")
+            with c_left:
+                fig_opp_avg = px.bar(
+                    df_opp.sort("over_under_quotient").head(20).to_pandas(),
+                    x="avg_delta_pts",
+                    y="player_name",
+                    orientation="h",
+                    color="over_under_quotient",
+                    color_continuous_scale=[[0, "#34D399"], [0.5, "#334155"], [1, "#F43F5E"]],
+                    color_continuous_midpoint=1.0,
+                    text="over_under_quotient",
+                    title="Gegner-Average vs. Jahres-Baseline (Delta in Punkten)",
+                    labels={"avg_delta_pts": "Abweichung Gegner-Avg (Punkte)", "player_name": ""},
+                    hover_data=[
+                        "world_rank",
+                        "opp_avg_vs_player",
+                        "opp_baseline_avg",
+                        "over_under_quotient",
+                        "matches_played",
+                    ],
+                )
+                fig_opp_avg.add_vline(x=0, line_dash="dash", line_color="#64748B")
+                fig_opp_avg.update_layout(yaxis={"categoryorder": "total descending"})
+                st.plotly_chart(style_fig(fig_opp_avg, height=500), width="stretch")
+
+            with c_right:
+                fig_opp_dbl = px.bar(
+                    df_opp.sort("opp_dbl_delta_pp").head(20).to_pandas(),
+                    x="opp_dbl_delta_pp",
+                    y="player_name",
+                    orientation="h",
+                    color="opp_dbl_quotient",
+                    color_continuous_scale=[[0, "#34D399"], [0.5, "#334155"], [1, "#F43F5E"]],
+                    color_continuous_midpoint=1.0,
+                    text="opp_dbl_delta_pp",
+                    title="Gegner-Checkout-Quote vs. Jahres-Baseline (Delta in pp)",
+                    labels={"opp_dbl_delta_pp": "Abweichung Gegner-Doppelquote (pp)", "player_name": ""},
+                    hover_data=[
+                        "world_rank",
+                        "opp_dbl_pct_vs_player",
+                        "opp_baseline_dbl_pct",
+                        "opp_dbl_quotient",
+                        "matches_played",
+                    ],
+                )
+                fig_opp_dbl.add_vline(x=0, line_dash="dash", line_color="#64748B")
+                fig_opp_dbl.update_layout(yaxis={"categoryorder": "total descending"})
+                st.plotly_chart(style_fig(fig_opp_dbl, height=500), width="stretch")
+
+            # Kombi-Matrix: Average-Effekt vs. Checkout-Effekt
+            show_names_opp = st.checkbox("Spielernamen im Kombi-Scatter anzeigen", value=True, key="opp_names")
+            fig_opp_sc = px.scatter(
+                df_opp.to_pandas(),
+                x="avg_delta_pts",
+                y="opp_dbl_delta_pp",
+                size="matches_played",
+                color="over_under_quotient",
+                color_continuous_scale="Blues_r",
+                text="player_name" if show_names_opp else None,
+                hover_name="player_name",
+                title="Kombi-Matrix: Gegner Average-Delta vs. Gegner Checkout-Delta",
+                labels={
+                    "avg_delta_pts": "Gegner Average-Delta (Punkte)",
+                    "opp_dbl_delta_pp": "Gegner Checkout-Delta (Prozentpunkte)",
+                },
+                hover_data=["world_rank", "matches_played", "opp_avg_vs_player", "opp_dbl_pct_vs_player"],
+            )
+            if show_names_opp:
+                fig_opp_sc.update_traces(textposition="top center", textfont={"size": 11, "color": "#E2E8F0"})
+            fig_opp_sc.add_vline(x=0, line_dash="dash", line_color="#475569")
+            fig_opp_sc.add_hline(y=0, line_dash="dash", line_color="#475569")
+            st.plotly_chart(style_fig(fig_opp_sc, height=450), width="stretch")
+
+            with st.expander("Datentabelle: Gegner-Effekt (Average & Checkout)", expanded=False):
+                st.dataframe(df_opp.to_pandas(), width="stretch", hide_index=True)
+
+    # =========================================================================
+    # TAB 3: DRUCK-SWING & FUNCTIONAL DOUBLE
+    # =========================================================================
+    with tab3:
+        section_header(
+            "Stufe 2 • Druck-Resilienz",
+            "Groesste Veraenderung der Checkout-Quote: Unter Druck vs. Ohne Druck",
+            "Waehle die Druck-Definition und sieh sofort, wer unter Druck zulegt und wer am staerksten einbricht.",
+            """
+            **Was misst der Pressure Swing?**
+            Differenz der **Functional Doppelquote** in Drucksituationen minus der Quote ohne Druck (`Gegner > 170`):
+            `Pressure Swing (pp) = Functional Double % (Druck) - Functional Double % (Gegner > 170)`
+
+            - **Positiv (blau/gruen):** Spieler steigert seine Checkout-Quote unter Druck.
+            - **Negativ (rot):** Spieler verliert unter Druck deutlich an Effizienz.
+            """,
+        )
+        pressure_modes = {
+            "Gegner < 60 Punkte": "opp_lt_60",
+            "Gegner < 100 Punkte": "opp_lt_100",
+            "Gegner auf 1-Dart-Finish (<=40/50)": "opp_1dart",
+            "Deciding Leg": "deciding_leg",
+        }
+        chosen_p_label = st.radio(
+            "Druck-Definition:",
+            options=list(pressure_modes.keys()),
+            horizontal=True,
+        )
+        chosen_p_mode = pressure_modes[chosen_p_label]
+
+        df_pressure = filter_displayed_players(
+            pressure_checkout_summary(
+                con,
+                min_pressure_visits=max(3, min_matches),
+                tournament_scope=tournament_scope,
+                max_opp_rank=max_opp_rank,
+                min_matches=min_matches,
+                pressure_mode=chosen_p_mode,
+            ),
+            allowed_s2_players,
+            max_display_rank,
+            selected_players,
+        )
+        df_pressure_buckets = filter_displayed_players(
+            pressure_checkout_buckets(
+                con,
+                min_visits_per_bucket=3,
+                tournament_scope=tournament_scope,
+                max_opp_rank=max_opp_rank,
+            ),
+            allowed_s2_players,
+            max_display_rank,
+            selected_players,
+        )
+
+        if len(df_pressure) == 0:
+            st.info("Zu wenige Druck-Aufnahmen fuer die aktuellen Filter.")
+        else:
+            c_sw, c_hm = st.columns([1.15, 1.0], gap="large")
+            with c_sw:
+                fig_swing = px.bar(
+                    df_pressure.to_pandas(),
+                    x="pressure_swing_pp",
+                    y="player_name",
+                    orientation="h",
+                    color="pressure_swing_pp",
+                    color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#38BDF8"]],
+                    color_continuous_midpoint=0.0,
+                    text="pressure_swing_pp",
+                    title=f"Pressure Swing ({chosen_p_label} vs. Gegner > 170)",
+                    labels={"pressure_swing_pp": "Delta Checkout-Quote (pp)", "player_name": ""},
+                    hover_data=[
+                        "func_dbl_pressure_pct",
+                        "func_dbl_no_pressure_pct",
+                        "visits_under_pressure",
+                        "visits_no_pressure",
+                    ],
+                )
+                fig_swing.add_vline(x=0, line_dash="dash", line_color="#64748B")
+                fig_swing.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(style_fig(fig_swing, height=500), width="stretch")
+
+            with c_hm:
+                if len(df_pressure_buckets) > 0:
+                    piv = (
+                        df_pressure_buckets.pivot(
+                            on="pressure_bucket",
+                            index="player_name",
+                            values="functional_double_pct",
+                        )
+                        .to_pandas()
+                        .set_index("player_name")
+                    )
+                    piv = piv.reindex(sorted(piv.columns), axis=1)
+                    fig_hm = px.imshow(
+                        piv,
+                        text_auto=".1f",
+                        color_continuous_scale="Blues",
+                        aspect="auto",
+                        title="Heatmap: Functional Double % ueber alle 5 Druck-Stufen",
+                    )
+                    st.plotly_chart(style_fig(fig_hm, height=500), width="stretch")
+
+        st.divider()
+
+        section_header(
+            "Stufe 2 • Abschluss-Effizienz",
+            "Functional Doppelquote vs. Klassische Doppelquote",
+            "Vergleicht die Abschlussquote pro Aufnahme (Functional) mit der klassischen Trefferquote pro Dart.",
+            """
+            **Functional Doppelquote:** `Checkouts / Aufnahmen mit >= 1 Doppel-Dart`.
+            Wer bei 32 Punkten erst mit dem 3. Dart checkt, hat klassisch `33,3 %`, aber funktional `100 %` —
+            denn das Leg ist in derselben Aufnahme gewonnen.
+            """,
+        )
+        if len(df_func) > 0:
+            df_func_long = (
+                df_func.head(20)
+                .select(["player_name", "functional_double_pct", "classic_double_pct"])
+                .unpivot(
+                    index="player_name",
+                    on=["functional_double_pct", "classic_double_pct"],
+                    variable_name="Metrik",
+                    value_name="Quote (%)",
+                )
+                .with_columns(
+                    pl.when(pl.col("Metrik") == "functional_double_pct")
+                    .then(pl.lit("Functional Doppelquote (pro Aufnahme)"))
+                    .otherwise(pl.lit("Klassische Doppelquote (pro Dart)"))
+                    .alias("Metrik")
+                )
+            )
+            fig_func = px.bar(
+                df_func_long.to_pandas(),
+                x="player_name",
+                y="Quote (%)",
+                color="Metrik",
+                barmode="group",
+                color_discrete_sequence=["#60A5FA", "#334155"],
+                title="Functional vs. Klassische Doppelquote (Top 20)",
+            )
+            fig_func.update_layout(xaxis_tickangle=-35)
+            st.plotly_chart(style_fig(fig_func, height=400), width="stretch")
+
+    # =========================================================================
+    # TAB 4: PUNISH SCORE (NACH GEGNER-DOPPELFEEHLER)
+    # =========================================================================
+    with tab4:
+        section_header(
+            "Stufe 2 • Echte PDC xCO-Gewichtung",
+            "Punish-Checkout nach vergebenen Gegner-Doppeln",
+            "Misst, wie konsequent ein Spieler checkt, direkt nachdem der Gegner mindestens 1 Dart auf Doppel verworfen hat.",
+            """
+            **Szenario:** Der Gegner hatte in der unmittelbar vorherigen Aufnahme Darts auf Doppel und hat verfehlt.
+            Jetzt kommst du ans Board.
+
+            **Kennzahlen:**
+            - **Punish Finish Rate (%):** Checkout-Quote ueber alle finishbaren Restscores (`<= 170`, kein Bogey).
+            - **xCO-Delta (pp):** Tatsaechliche Punish-Quote minus **echte empirische PDC-Erwartungsquote** (`open_checkout_by_score`).
+              Ein 121er Punish-Checkout wiegt deutlich schwerer als eine 32.
+            - **Punish Score (0–100):** `50` = Tour-Erwartungswert, `> 65` = eiskalter Punisher, `< 40` = laesst Gegner am Leben.
+            """,
+        )
+        if len(df_punish) == 0:
+            st.info("Keine Punish-Daten fuer die aktuellen Filter gefunden.")
+        else:
+            show_names_pun = st.checkbox("Spielernamen im Scatter anzeigen", value=True, key="pun_names")
+            fig_pun = px.scatter(
+                df_punish.to_pandas(),
+                x="punish_finish_rate_pct",
+                y="punish_xco_delta_pp",
+                size="punish_finish_chances",
+                color="punish_score",
+                color_continuous_scale=[[0, "#1E293B"], [0.5, "#3B82F6"], [1, "#34D399"]],
+                text="player_name" if show_names_pun else None,
+                hover_name="player_name",
+                title="Punish-Matrix: Tatsaechliche Quote vs. Ueberperformance gegen PDC-Erwartungswert",
+                labels={
+                    "punish_finish_rate_pct": "Punish Finish Rate (%)",
+                    "punish_xco_delta_pp": "xCO-Delta vs. PDC-Erwartung (pp)",
+                    "punish_score": "Punish Score",
+                },
+                hover_data=[
+                    "world_rank",
+                    "punish_finish_chances",
+                    "punish_checkouts",
+                    "expected_finish_rate_pct",
+                    "punish_func_dbl_pct",
+                    "normal_func_dbl_pct",
+                ],
+            )
+            if show_names_pun:
+                fig_pun.update_traces(textposition="top center", textfont={"size": 11, "color": "#E2E8F0"})
+            fig_pun.add_hline(y=0, line_dash="dash", line_color="#64748B")
+            st.plotly_chart(style_fig(fig_pun, height=480), width="stretch")
+
+            df_pun_bar = (
+                df_punish.head(20)
+                .select(["player_name", "punish_func_dbl_pct", "normal_func_dbl_pct"])
+                .unpivot(
+                    index="player_name",
+                    on=["punish_func_dbl_pct", "normal_func_dbl_pct"],
+                    variable_name="Typ",
+                    value_name="Functional Double (%)",
+                )
+                .with_columns(
+                    pl.when(pl.col("Typ") == "punish_func_dbl_pct")
+                    .then(pl.lit("Direkt nach Gegner-Doppelfehler"))
+                    .otherwise(pl.lit("Normale Doppelchancen"))
+                    .alias("Typ")
+                )
+            )
+            fig_pun_bar = px.bar(
+                df_pun_bar.to_pandas(),
+                x="player_name",
+                y="Functional Double (%)",
+                color="Typ",
+                barmode="group",
+                color_discrete_sequence=["#38BDF8", "#334155"],
+                title="Functional Double % direkt nach Gegner-Doppelfehler vs. Normal",
+            )
+            fig_pun_bar.update_layout(xaxis_tickangle=-35)
+            st.plotly_chart(style_fig(fig_pun_bar, height=390), width="stretch")
+
+            with st.expander("Datentabelle: Punish Score", expanded=False):
+                st.dataframe(df_punish.to_pandas(), width="stretch", hide_index=True)
+
+    # =========================================================================
+    # TAB 5: REAKTION AUF STARKE & SCHWACHE GEGNER-AUFNAHMEN + TILT-INDEX
+    # =========================================================================
+    with tab5:
+        section_header(
+            "Stufe 2 • Psychologie & Momentum",
+            "Reaktion auf starke & schwache Gegner-Aufnahmen",
+            "Wie stark steigt oder faellt der eigene Scoring-Average direkt nach einer Top- oder Flop-Aufnahme des Gegners?",
+            """
+            **Zwei komplementaere Momentum-Metriken (nur Scoring-Phase, Rest > 170):**
+            1. **Nach starker Gegner-Aufnahme (`>= 140`, `>= 170` oder `180`):**
+               Vergleicht den eigenen Scoring-Average unmittelbar nach einer gegnerischen Big-Score-Aufnahme mit dem Normal-Scoring.
+               *Positives Delta = Spieler laesst sich pushen und kontert stark. Negatives Delta = Spieler wird nervoes.*
+            2. **Schwache Gegner-Aufnahme bestrafen (`< 45` oder `< 60`):**
+               Misst, ob ein Spieler sofort Kapital schlaegt, wenn der Gegner gerade eine schwache Aufnahme geworfen hat.
+            """,
+        )
+
+        c_sel1, c_sel2 = st.columns(2)
+        with c_sel1:
+            strong_thresh = st.radio(
+                "Starke Gegner-Aufnahme definieren als:",
+                options=[140, 170, 180],
+                format_func=lambda x: f"Gegner = {x}" if x == 180 else f"Gegner >= {x}",
+                horizontal=True,
+            )
+        with c_sel2:
+            weak_thresh = st.radio(
+                "Schwache Gegner-Aufnahme definieren als:",
+                options=[45, 60],
+                format_func=lambda x: f"Gegner < {x} Punkte",
+                horizontal=True,
+            )
+
+        df_strong = filter_displayed_players(
+            response_to_strong_opponent_visit(
+                con,
+                min_opp_points=strong_thresh,
+                tournament_scope=tournament_scope,
+                max_opp_rank=max_opp_rank,
+                min_events=5 if strong_thresh == 180 else 10,
+                min_matches=min_matches,
+            ),
+            allowed_s2_players,
+            max_display_rank,
+            selected_players,
+        )
+        df_weak = filter_displayed_players(
+            punish_weak_opponent_visit(
+                con,
+                max_opp_points=weak_thresh,
+                tournament_scope=tournament_scope,
+                max_opp_rank=max_opp_rank,
+                min_events=10,
+                min_matches=min_matches,
+            ),
+            allowed_s2_players,
+            max_display_rank,
+            selected_players,
+        )
+
+        col_s, col_w = st.columns(2, gap="large")
+        with col_s:
+            if len(df_strong) == 0:
+                st.info(f"Zu wenige Events fuer Gegner >= {strong_thresh} bei aktuellen Filtern.")
+            else:
+                fig_st = px.bar(
+                    df_strong.head(20).to_pandas(),
+                    x="response_delta_pts",
+                    y="player_name",
+                    orientation="h",
+                    color="response_delta_pts",
+                    color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#60A5FA"]],
+                    color_continuous_midpoint=0.0,
+                    text="response_delta_pts",
+                    title=f"Eigene Antwort nach Gegner >= {strong_thresh} (Avg-Delta)",
+                    labels={"response_delta_pts": "Scoring-Delta (Punkte)", "player_name": ""},
+                    hover_data=["avg_after_strong_opp", "avg_after_normal_opp", "strong_opp_events"],
+                )
+                fig_st.add_vline(x=0, line_dash="dash", line_color="#64748B")
+                fig_st.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(style_fig(fig_st, height=480), width="stretch")
+
+        with col_w:
+            if len(df_weak) == 0:
+                st.info(f"Zu wenige Events fuer Gegner < {weak_thresh} bei aktuellen Filtern.")
+            else:
+                fig_wk = px.bar(
+                    df_weak.head(20).to_pandas(),
+                    x="punish_weak_delta_pts",
+                    y="player_name",
+                    orientation="h",
+                    color="punish_weak_delta_pts",
+                    color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#34D399"]],
+                    color_continuous_midpoint=0.0,
+                    text="punish_weak_delta_pts",
+                    title=f"Bestrafung nach Gegner < {weak_thresh} (Avg-Delta)",
+                    labels={"punish_weak_delta_pts": "Scoring-Delta (Punkte)", "player_name": ""},
+                    hover_data=["avg_after_weak_opp", "avg_after_normal_opp", "weak_opp_events"],
+                )
+                fig_wk.add_vline(x=0, line_dash="dash", line_color="#64748B")
+                fig_wk.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(style_fig(fig_wk, height=480), width="stretch")
+
+        st.divider()
+
+        section_header(
+            "Stufe 2 • Eigene Fehler-Verarbeitung",
+            "Bounce-Back / Tilt-Index (nach eigener Aufnahme < 45)",
+            "Misst, wie gut ein Spieler in seiner naechsten eigenen Aufnahme einen eigenen Ausreisser (< 45) ausbuegelt.",
+            """
+            **Formel:** `Eigener Scoring-Avg nach eigener <45er Aufnahme` minus `Eigener Scoring-Avg nach >=45er Aufnahme`.
+            Positiv = starker Konter; Negativ = Anfaelligkeit fuer Folgefehler (Tilt).
+            """,
+        )
+        if len(df_tilt) > 0:
+            fig_tilt = px.bar(
+                df_tilt.head(20).to_pandas(),
+                x="bounce_back_delta_pts",
+                y="player_name",
+                orientation="h",
+                color="bounce_back_delta_pts",
+                color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#38BDF8"]],
+                color_continuous_midpoint=0.0,
+                text="bounce_back_delta_pts",
+                title="Bounce-Back Delta nach eigener schwacher Aufnahme (< 45)",
+                labels={"bounce_back_delta_pts": "Scoring-Delta (Punkte)", "player_name": ""},
+                hover_data=["avg_after_low_visit", "avg_after_normal_visit", "low_visit_events"],
+            )
+            fig_tilt.add_vline(x=0, line_dash="dash", line_color="#64748B")
+            fig_tilt.update_layout(yaxis={"categoryorder": "total ascending"})
+            st.plotly_chart(style_fig(fig_tilt, height=420), width="stretch")
+
+    # =========================================================================
+    # TAB 6: ECHTE PDC OPEN DATA (NACH JAHR, MAJORS & WELTRANGLISTE FILTERBAR)
+    # =========================================================================
+    with tab6:
+        section_header(
+            f"100 % Echte PDC-Daten • {selected_season_opt} • {selected_tour_label}",
+            "Power-Scoring, Leg-Kontrolle & Clutch-Doppel",
+            "Direkt aus den echten PDC-Saison-, Major-Split- und Order-of-Merit-Daten.",
+            """
+            **Datenbasis:** 100 % echte PDC-Turnierdaten (`darts-analytics-open-data`), verknuepft mit der
+            echten **PDC Order of Merit Weltrangliste** und echten **Major-/TV-/Floor-Splits**.
+
+            - **Hold % vs. Break %:** Rechts oben stehen die dominantesten Spieler (`Hold + Break > 120` = Weltspitze).
+            - **Blasengroesse:** Anteil gewonnener Legs in `<= 15 Darts`.
+            - **Farbe:** Anteil der Aufnahmen mit `140+` Punkten (`140–179` & `180`).
+            """,
+        )
+
+        if len(df_pdc_power) == 0:
+            st.info("Keine echten PDC-Daten fuer diese Filterkombination (z. B. Min. Spiele bei Majors etwas senken).")
+        else:
+            c_opt1, c_opt2 = st.columns([1.2, 2.5])
+            with c_opt1:
+                show_names_hb = st.checkbox("Spielernamen an den Kreisen anzeigen", value=True, key="hb_names")
+            with c_opt2:
+                max_bubbles = st.slider("Anzahl Spieler im Hold/Break-Chart", 10, 40, 25)
+
+            top_power = df_pdc_power.head(max_bubbles)
+            fig_hb = px.scatter(
+                top_power.to_pandas(),
+                x="hold_pct",
+                y="break_pct",
+                size="legs_15_pct",
+                color="rate_140_plus_pct",
+                color_continuous_scale=[[0, "#1E3A8A"], [0.5, "#38BDF8"], [1, "#34D399"]],
+                text="name" if show_names_hb else None,
+                hover_name="name",
+                title=f"Hold- vs. Break-Dominanz ({selected_season_opt} • {selected_tour_label})",
+                labels={
+                    "hold_pct": "Hold-Quote (%)",
+                    "break_pct": "Break-Quote (%)",
+                    "rate_140_plus_pct": "140+ Rate (%)",
+                    "legs_15_pct": "15-Darter (%)",
+                },
+                hover_data=["world_rank", "season", "est_winning_avg", "rate_180_pct", "dbl_pct", "matches"],
+            )
+            if show_names_hb:
+                fig_hb.update_traces(
+                    textposition="top center",
+                    textfont={"size": 10.5, "color": "#E2E8F0"},
+                )
+            st.plotly_chart(style_fig(fig_hb, height=520), width="stretch")
+
+            # Clutch-Doppel (Deciding Legs)
+            df_clutch_real = (
+                df_pdc_power.filter(
+                    pl.col("clutch_delta_pp").is_not_null() & (pl.col("clutch_attempts") >= 8)
+                )
+                .sort("clutch_delta_pp", descending=True)
+                .head(20)
+            )
+            if len(df_clutch_real) > 0:
+                fig_cl = px.bar(
+                    df_clutch_real.to_pandas(),
+                    x="name",
+                    y="clutch_delta_pp",
+                    color="clutch_delta_pp",
+                    color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#38BDF8"]],
+                    color_continuous_midpoint=0.0,
+                    title=f"Echte PDC Deciding-Leg Clutch-Doppelquote minus Normal-Doppelquote ({selected_season_opt} • {selected_tour_label})",
+                    labels={"name": "", "clutch_delta_pp": "Clutch-Delta (pp)"},
+                    hover_data=["world_rank", "dbl_pct", "clutch_pct", "clutch_attempts", "est_winning_avg"],
+                )
+                fig_cl.update_layout(xaxis_tickangle=-35)
+                st.plotly_chart(style_fig(fig_cl, height=400), width="stretch")
+
+        st.divider()
+
+        section_header(
+            "Echte PDC Detail-Profile",
+            "Lieblingsdoppel-Profil & Empirische Checkout-Kurve (2–170)",
+            "Trefferquoten pro Doppelfeld fuer einzelne Spieler und reale PDC-Erfolgswahrscheinlichkeit jedes Restscores.",
+            """
+            - **Links:** Zeigt fuer einen ausgewaehlten Spieler die echten Trefferquoten auf `D20`, `D16`, `D8`, `DB` usw.
+            - **Rechts:** Zeigt die empirische Checkout-Quote ueber Hunderttausende echte PDC-Aufnahmen von Rest `2` bis `170`
+              inkl. rot markierter Bogey-Zahlen (`169, 168, 166, 165, 163, 162, 159`).
+            """,
+        )
+        c_left, c_right = st.columns(2, gap="large")
+        with c_left:
+            dbl_season = selected_season or 2026
+            avail_dbl_players = query_pl(
+                con,
+                """
+                SELECT DISTINCT name
+                FROM open_player_doubles
+                WHERE season = ?
+                GROUP BY name
+                HAVING SUM(attempts) >= 80
+                ORDER BY name
+                """,
+                [dbl_season],
+            )["name"].to_list()
+            if avail_dbl_players:
+                default_idx = (
+                    avail_dbl_players.index("Luke Littler")
+                    if "Luke Littler" in avail_dbl_players
+                    else 0
+                )
+                chosen_p = st.selectbox(
+                    f"Spieler fuer Doppel-Profil ({dbl_season}):",
+                    options=avail_dbl_players,
+                    index=default_idx,
+                )
+                df_dbl_prof = favorite_doubles_profile(con, chosen_p, season=dbl_season).head(10)
+                fig_dbl = px.bar(
+                    df_dbl_prof.to_pandas(),
+                    x="target",
+                    y="hit_pct",
+                    color="attempts",
+                    text="hit_pct",
+                    color_continuous_scale=[[0, "#1E3A8A"], [1, "#60A5FA"]],
+                    title=f"Top 10 Doppelfelder: {chosen_p} ({dbl_season})",
+                    labels={"target": "Doppelfeld", "hit_pct": "Trefferquote (%)", "attempts": "Versuche"},
+                )
+                st.plotly_chart(style_fig(fig_dbl, height=370), width="stretch")
+
+        with c_right:
+            df_co = query_pl(
+                con,
+                """
+                SELECT
+                    CAST(score_left AS INTEGER) AS score_left,
+                    CAST(checkout_pct AS DOUBLE) AS checkout_pct,
+                    CASE WHEN bogey THEN 'Bogey-Zahl' ELSE 'Finishbar' END AS status
+                FROM open_checkout_by_score
+                ORDER BY score_left
+                """,
+            )
+            fig_co = px.scatter(
+                df_co.to_pandas(),
+                x="score_left",
+                y="checkout_pct",
+                color="status",
+                color_discrete_map={"Finishbar": "#60A5FA", "Bogey-Zahl": "#F43F5E"},
+                title="Empirische PDC Checkout-Wahrscheinlichkeit (Rest 2–170)",
+                labels={"score_left": "Restscore", "checkout_pct": "Checkout-Quote (%)"},
+            )
+            st.plotly_chart(style_fig(fig_co, height=420), width="stretch")
+
+
+if __name__ == "__main__":
+    main()

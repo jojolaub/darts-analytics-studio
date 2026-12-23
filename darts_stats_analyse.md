@@ -1,0 +1,183 @@
+# Darts Advanced Analytics – Datenquellen, Metrik-Konzepte & VS-Code-Architektur
+
+Diese Analyse zeigt, wie du über klassische Darts-Statistiken (3-Dart-Average, rohe Doppelquote, First 9) hinausgehst, welche **Datengranularität** du für deine Ideen wirklich brauchst, woher du die Daten bekommst und wie du das Projekt sauber in **VS Code** aufsetzt.
+
+---
+
+## 1. Das Fundament: Die 4 Granularitätsstufen von Darts-Daten
+
+Der wichtigste Engpass bei fortgeschrittenen Darts-Statistiken ist nicht die Mathematik, sondern die **Auflösung (Granularität)** der Daten. Je tiefer die Stufe, desto spannender die Metriken – aber desto schwerer sind die Daten für Profi-Matches zu bekommen.
+
+| Stufe | Bezeichnung | Was ist enthalten? | Verfügbarkeit (PDC / Profis) |
+| :--- | :--- | :--- | :--- |
+| **Stufe 1** | **Match-Level** | Spieler, Gegner, Ergebnis, Turnier, Match-Average, 180s, Doppelquote (Treffer/Versuche) | **Sehr gut** (kostenlose Open Datasets, Mastercaller, Flashscore) |
+| **Stufe 2** | **Leg- & Visit-Level** | Jede 3-Dart-Aufnahme chronologisch: Score, Restscore, Gegner-Restscore, Checkout-Versuche pro Aufnahme | **Mittel** (DartConnect Match-Logs, Open-Data-Extrakte, kommerzielle Feeds) |
+| **Stufe 3** | **Dart-by-Dart** | Jeder einzelne Dart (`T20`, `S20`, `S5`, `D16`, `Miss`) inkl. Reihenfolge (Dart 1, 2, 3) | **Schwierig** (B2B-APIs wie Darts Orakel / Sportradar, teils DartConnect-Live-Payloads) |
+| **Stufe 4** | **Spatial / Koordinaten** | Exakte Einschlagposition `(x, y)` in Millimetern auf dem Board inkl. Zielsegment | **Für TV-Profis faktisch nicht öffentlich**; verfügbar über eigene Autoscoring-Hardware (Autodarts, Scolia) oder Computer Vision |
+
+---
+
+## 2. Machbarkeits-Mapping deiner Stat-Ideen (+ Bonus-Ideen)
+
+### A. Deine konkreten Ideen im Check
+
+| Stat-Idee | Benötigte Datenstufe | Machbarkeit & Methodik-Hinweise |
+| :--- | :--- | :--- |
+| **1. Gegner Over-/Underperformance gegen Spieler A** | **Stufe 1** (Match-Level) | **Sofort umsetzbar!** Quotient = $\frac{\text{Match-Average Gegner gegen A}}{\text{Rolling-12M-Average Gegner}}$. *Wichtig:* Nach Leg-Anzahl gewichten und ggf. nach TV vs. Floor trennen, sonst verzerren kurze Best-of-11-Floor-Matches das Bild. |
+| **2. Functional Doppelquote** | **Stufe 2** (mit Doppel-Flag) / **Stufe 3** | Misst: *In wie viel % der Aufnahmen, in denen mindestens 1 Dart aufs Doppel geworfen wurde, wurde das Leg in derselben Aufnahme gecheckt?* Auf Stufe 2 sehr gut näherbar (bei Rest $\le 40$ oder $50$ bzw. über das `double_attempts > 0`-Flag), auf Stufe 3 exakt. |
+| **3. Checkout-Quote unter Druck** | **Stufe 2** (Visit) / **Stufe 3** (Dart) | Druck lässt sich modular über den **Gegner-Restscore** definieren (z. B. Bucket A: Gegner $\le 40$/$50$, Bucket B: Gegner $< 100$, Bucket C: Gegner $\le 170$, Bucket D: Gegner $> 170$ / „kein Druck“) plus Kontext-Flags (Deciding Leg, Break-Chance, Matchdart). |
+| **4. Checkout-Quote mit dem 3. Dart auf Doppel** | **Stufe 3** (Dart-by-Dart) | Zwingend Dart-by-Dart nötig, da bekannt sein muss, dass explizit **Dart #3** der Aufnahme auf ein Doppel geworfen wurde (inkl. Unterscheidung: 1. Versuch der Aufnahme mit Dart 3 nach Setup vs. 3. Versuch in Folge nach 2 Fehlern). |
+| **5. Scoring-Average nach Dart-Position (1. vs. 2. vs. 3. Dart)** | **Stufe 3** (Dart-by-Dart) | Zwingend Dart-by-Dart nötig. **Wichtiger Filter:** Nur reine Scoring-Aufnahmen berücksichtigen (z. B. Start-Restscore $> 170$ oder $> 200$), sonst verzerren Setup-Darts (z. B. 3. Dart auf S16 für Rest 32) den 3.-Dart-Average massiv nach unten. |
+| **6. Traum: Genauigkeits-basiertes Match Rating** | **Stufe 4** (ideal) / **Stufe 3** (Proxy) | Echte Millimeter-Abstände gibt es bei TV-Matches nicht als offenen Feed. **Aber:** Auf Stufe 3 lässt sich ein starkes *Proxy-Rating* bauen (siehe Abschnitt 4), und mit Autodarts/Scolia lässt sich das echte Koordinaten-Modell perfekt entwickeln! |
+
+---
+
+### B. 7 weitere spannende Advanced-Stats-Ideen
+
+Wenn du erst einmal Stufe 2 oder 3 im Datenmodell hast, kannst du sehr leicht weitere einzigartige Metriken bauen:
+
+1. **1st-Dart-Anchor-Effekt (Folgedart-Analyse):** Wie hoch ist der Average von Dart 2 und Dart 3, wenn Dart 1 eine `T20` war vs. eine `S20` vs. ein Ausreißer in `S5`/`S1`? (Misst, wer nach einem starken Start „mitzieht“ oder nach einem Fehler korrigiert.)
+2. **Switch-Effizienz (`T19`-Quote):** Wie oft trifft ein Spieler die `T19` (oder `T18`), wenn er nach einem blockierten/verfehlten Dart von der 20 runterwechselt?
+3. **Tilt- / Bounce-Back-Index:** Scoring-Average in der unmittelbar nächsten Aufnahme nach einer schwachen Aufnahme ($< 45$ Punkte) oder nach vergebenen Leg-/Matchdarts.
+4. **Setup-Qualität & Bogey-Vermeidung:** Wie häufig bringt sich ein Spieler im Bereich 171–250 auf ein ideales Finish ($\le 40$, bevorzugt `32`/`40`) vs. wie oft landet er auf Bogey-Zahlen (`169`, `168`, `166`, `165`, `163`, `162`, `159`) oder unkomfortablen Resten?
+5. **Expected Legs / Win Probability Added (WPA):** Ein einfaches Markov-/Lookup-Modell berechnet vor und nach jeder Aufnahme die Leg-Gewinnwahrscheinlichkeit $P(\text{Win} \mid \text{Score}_A, \text{Score}_B, \text{Am Wurf})$. Die Differenz zeigt die „wichtigsten“ Aufnahmen eines Matches.
+6. **Gegner-Tempo-Effekt (Pace-Split):** Performance eines Spielers gegen schnelle Werfer vs. langsame Werfer (benötigt nur eine grobe Pace-Kategorie pro Spieler).
+7. **Clutch-Hold & Re-Break-Rate:** Wie oft hält ein Spieler seinen Anwurf, wenn der Gegner ebenfalls in Finish-Reichweite ist, und wie oft gelingt ein sofortiges Re-Break?
+
+---
+
+## 3. Datenquellen-Analyse: Woher kommen die Daten?
+
+### Kategorie A: Kostenlose Open Data & Match-Archive (Perfekt für den Start)
+
+* **`nightlydata-official/darts-analytics-open-data` (GitHub / Kaggle / Hugging Face)**
+  * **Inhalt:** Wöchentlich aktualisierte CSV- und JSON-Dateien zu Profi-Darts (PDC-Turniere, Player-Season-Stats, Hold/Break-Quoten, Leg-Längen, Double- & Checkout-Auswertungen von Rest 2 bis 170).
+  * **Bewertung:** Der beste, sofort nutzbare Einstieg ohne Scraping-Stress. Ideal für Phase 1 (insbesondere Gegner-Effekt-Analysen und Checkout-Statistiken).
+* **Mastercaller (`mastercaller.com`) / DartsDatabase / Flashscore**
+  * **Inhalt:** Sehr breite historische Match-Level-Daten (Ergebnisse, Averages, Turnierverläufe, Head-to-Heads). Mastercaller bezieht Daten über **iDarts (`idarts.nl`)**, das auch kommerzielle Feeds anbietet.
+  * **Bewertung:** Gut für Match-Level-Analysen (Stufe 1). Kein direkter CSV-Export; programmatischer Abruf erfordert entweder Anfragen an iDarts oder respektvolles Parsing (Rate-Limits & Nutzungsbedingungen beachten).
+
+### Kategorie B: Abonnements & Profi-Statistik-Plattformen
+
+* **Darts Orakel (`dartsorakel.com`)**
+  * **Abo-Modell (Consumer):** ca. £2.99 (1-Day-Pass) bzw. £6.99/Monat für Web-Zugriff, über 70 Metriken pro Match, PDF-Stats-Guides und den *Faria Darting Index (FDI)*.
+  * **Haken für eigene Code-Projekte:** Das normale Web-Abo bietet **keinen Bulk-CSV/JSON-Export** der Rohdaten (Dart-by-Dart). Programmatischer Zugriff läuft über deren **B2B-/Commercial-API** (auf Anfrage, deutlich teurer).
+  * **Nutzen für dich:** Super als *Benchmark & Inspiration* (wie definieren Profis Functional Double, Drucksituationen usw.?), aber für automatisierte lokale Pipelines im günstigen Consumer-Abo nur eingeschränkt nutzbar.
+
+### Kategorie C: Live-Scoring & Offizielle Feeds (Stufe 2 & 3)
+
+* **DartConnect (Offizielle Scoring-Engine der PDC ProTour / Floor-Events)**
+  * **Inhalt:** Strukturierte Hierarchie von Tournament → Match → Leg → Visit (inkl. Restscores, Doppelversuchen, teils Dart-by-Dart-Daten).
+  * **Zugang:** Die offizielle Public API (`public-api.dartconnect.com`) ist auf Turnier- und Liga-Organisationen ausgerichtet, nicht als offener historischer Daten-Dump. In der Community existieren Parser für Match-Reports / DartConnect-TV-JSON-Payloads (z. B. Open-Source-Scraper auf GitHub) – diese erfordern jedoch laufende Wartung und Beachtung der Nutzungsbedingungen.
+* **Sportradar Darts API (Offizieller Datenpartner der PDC)**
+  * **Inhalt:** Offizielle Live- & historische PDC-Daten (Majors, Premier League, WM, ProTour) als sauberes JSON/XML inkl. Match-Timelines und Leg-Strukturen.
+  * **Zugang:** Kommerzieller B2B-Anbieter (für Hobbyprojekte regulär sehr teuer; teilweise gibt es zeitlich begrenzte Developer-Trials zum Testen der Datenstruktur).
+
+### Kategorie D: Koordinaten & Millimeter-Genauigkeit (Stufe 4 – für dein Match Rating)
+
+* **Autodarts (Open-Source / DIY-Autoscoring mit 3 Webcams)**
+  * Liefert lokale Echtzeit-Erkennung inkl. Koordinaten und Webhooks/API-Anbindung. Riesige Community und frei zugängliche Datenstrukturen.
+* **Scolia (Kommerzielles Autoscoring-System)**
+  * Misst Einschlagpunkte auf den Millimeter genau, liefert Heatmaps, Gruppierungsanalysen und besitzt eine **Scolia Developer API** für Echtzeit-Wurf-Events und Match-Daten.
+* **Computer Vision / Akademische Datasets (z. B. *DeepDarts*, Roboflow Universe)**
+  * Annotierte Dartboard- und Dartspitzen-Datensätze (Keypoint-Detection / YOLO). Langfristig der einzige Weg, um aus TV-Übertragungen (Board-Nahaufnahmen) selbst Koordinaten zu extrahieren.
+
+---
+
+## 4. Realistischer Stufenplan für dein Traum-„Match Rating“
+
+Da es für PDC-TV-Spiele keine öffentlichen Millimeter-Koordinaten gibt, empfiehlt sich ein **3-stufiges Modell**, das sofort Ergebnisse liefert und schrittweise präziser wird:
+
+### Version 1: Kontext-basiertes Match Rating (Stufe 2 – Visit-Level)
+Bewertet ein Match auf einer Skala (z. B. `0–100` oder `1.0–10.0`) aus vier gewichteten Säulen:
+* **Unpressured Scoring (40 %):** Average bei Restscore $> 170$ (bereinigt um Doppel-Pech).
+* **Finishing-Effizienz (30 %):** Functional Doppelquote + High-Finish-Bonus.
+* **Clutch-Faktor (20 %):** Checkouts und Scoring, wenn der Gegner unter 100 Punkten steht oder im Deciding Leg.
+* **Konstanz / Floor (10 %):** Anteil der Aufnahmen $\ge 100$ minus Anteil der Ausreißer $< 45$.
+
+### Version 2: „Near-Miss“-Genauigkeits-Rating (Stufe 3 – Dart-by-Dart)
+Ohne Koordinaten kannst du **Wurfgenauigkeit über Board-Nachbarschaften** approximieren!
+Wenn ein Spieler auf `T20` zielt (Scoring-Phase), bewertest du jeden Dart nach seiner physischen Nähe zum Ziel:
+* `T20` = `1.00` (Volltreffer)
+* `S20` (großes/kleines Feld) = `0.65` (Richtung stimmt, nur Höhe verfehlt)
+* `T5` / `T1` = `0.40` (Höhe stimmt, knapp seitlich am Draht vorbei!)
+* `S5` / `S1` = `0.25` (knapper seitlicher Fehlwurf)
+* Alles andere (ohne Switch) = `0.00`
+
+Das unterscheidet z. B. eine **45** (`S20, S20, S5` – sehr eng am Ziel) von einer **45** (`S20, S18, S7` – wild gestreut)! Genauso funktioniert es auf Doppel (z. B. Ziel `D16`: `D16` = 1.0, `S16` = 0.6, `S8`/`D8` = 0.35, `Miss außen` = 0.3).
+
+### Version 3: Echtes Koordinaten-Rating (Stufe 4 – Autodarts / Scolia / CV)
+Auf Basis realer `(x, y)`-Koordinaten schätzt du pro Spieler eine **2D-Streuungsellipse** (bivariate Normalverteilung mit $\sigma_x, \sigma_y$). Daraus berechnest du:
+* **Mittlerer Zielabstand in mm** (getrennt nach Horizontal- vs. Vertikalabweichung).
+* **Expected Score per Dart ($xPts$):** Was hätte dieser Wurf bei gleicher Streuung im Mittel gebracht? (Trennt echtes Können von „Draht-Glück“ / „Draht-Pech“.)
+
+---
+
+## 5. Kluge Einbindung & Tech-Stack in VS Code
+
+Für ein Darts-Analytics-Projekt in VS Code brauchst du keinen schweren Datenbank-Server. Ein schlanker, moderner **Python + DuckDB**-Stack ist extrem schnell, lokal reproduzierbar und skaliert problemlos auf Millionen einzelner Darts.
+
+### Empfohlener Tech-Stack
+* **Sprache & Umgebung:** Python 3.12+ mit **`uv`** (ultraschneller Paket- & Venv-Manager) und `pyproject.toml`.
+* **Datenbank / Storage:** **DuckDB** + **Parquet-Dateien**.
+  * *Warum DuckDB?* Es läuft direkt als lokale Datei (wie SQLite), ist aber speziell für Analytics (Aggregationen, Window Functions, Joins über Millionen Zeilen) gebaut und kann CSV, JSON und Parquet direkt per SQL abfragen.
+* **Datenverarbeitung:** **Polars** (sehr schnell, saubere Syntax) oder **Pandas**.
+* **Exploration:** **Jupyter Notebooks** direkt in VS Code (ideal zum Ausprobieren von Druck-Schwellenwerten wie `< 60` vs. `< 100`).
+* **Visualisierung & UI:** **Plotly** (interaktive Charts, auch Dartboard-Plots) + **Streamlit** (für ein eigenes lokales Stats-Dashboard im Browser).
+
+### Empfohlene Projektstruktur (Medallion-Prinzip)
+
+```text
+Darts/
+├── data/
+│   ├── 01_raw/          # Unveränderte Rohdaten (CSVs, JSONs, API-Caches)
+│   ├── 02_silver/       # Bereinigte, normalisierte Parquet-Tabellen
+│   │                    # (players, matches, legs, visits, darts)
+│   └── 03_gold/         # Fertige Metrik-Tabellen (match_ratings, pressure_stats)
+├── src/
+│   └── darts_stats/
+│       ├── ingestion/   # Loader für Open Data, APIs, lokale CSVs/JSONs
+│       ├── schema.py    # Datenmodelle (z. B. Pydantic)
+│       ├── db.py        # DuckDB-Verbindung & Hilfsfunktionen
+│       └── metrics/     # Modulare Stat-Logik:
+│           ├── opponent_effect.py
+│           ├── pressure_checkout.py
+│           ├── functional_double.py
+│           ├── dart_position.py
+│           └── match_rating.py
+├── notebooks/           # Interaktive Analysen & Experimente (.ipynb)
+├── app/                 # Optional: Streamlit-Dashboard
+├── tests/               # Unit-Tests für Metrik-Berechnungen (sehr wichtig!)
+├── pyproject.toml
+└── darts_stats_analyse.md
+```
+
+### Hilfreiche VS Code Extensions
+* **Python** & **Pylance** (Microsoft)
+* **Jupyter** (Microsoft) – Notebooks direkt im Editor ausführen
+* **Data Wrangler** (Microsoft) – CSVs, Parquet-Dateien und DataFrames visuell filtern & prüfen
+* **Ruff** (Astral) – extrem schneller Python-Linter & Formatter
+
+### Sauberes Datenmodell (Kern-Tabellen in DuckDB)
+Wenn du deine Tabellen von Anfang an hierarchisch trennst, kannst du alle Datenquellen (Open Data, DartConnect, Autodarts) in dasselbe Schema laden:
+
+1. `players(player_id, name, country, ...)`
+2. `matches(match_id, tournament, date, stage, format, player1_id, player2_id, p1_avg, p2_avg, ...)`
+3. `legs(leg_id, match_id, leg_number, starter_id, winner_id, darts_thrown)`
+4. `visits(visit_id, leg_id, visit_number, player_id, score_before, points, score_after, opp_score_before, double_attempts, is_checkout)`
+5. `darts(dart_id, visit_id, dart_in_visit, target_segment, hit_segment, multiplier, value, is_double_attempt, x_mm, y_mm)` *(x_mm/y_mm optional für Stufe 4)*
+
+---
+
+## 6. Konkreter Fahrplan: Wie wir jetzt starten können
+
+1. **Phase 1 (Schneller erster Erfolg – Stufe 1):**
+   * Python/DuckDB-Projektstruktur hier im Ordner `Darts` aufsetzen.
+   * Open-Data-Set (`nightlydata-official/darts-analytics-open-data`) einbinden.
+   * Direkt die erste eigene Metrik berechnen & plotten: **Gegner Over-/Underperformance gegen Spieler A** (z. B. gegen Luke Littler, Michael van Gerwen, Gerwyn Price, Luke Humphries).
+2. **Phase 2 (Tiefe Stats – Stufe 2 & 3):**
+   * Visit- und Dart-by-Dart-Datenquelle auswählen (z. B. DartConnect-Format evaluieren oder gezielte Sample-Matches einlesen).
+   * **Functional Doppelquote**, **Pressure-Checkouts** (`< 60`, `< 100`, `< 170`), **3.-Dart-Doppelquote** und **Per-Dart-Scoring-Average** implementieren und mit Unit-Tests absichern.
+3. **Phase 3 (Das Traum-Projekt – Match Rating):**
+   * **Match Rating v1 & v2** (inkl. Nachbarsegment-Genauigkeit) bauen und in einem kleinen **Streamlit-Dashboard** visualisieren.
+   * Optional: Koordinaten-Daten (z. B. eigene Autodarts-/Scolia-Sessions oder Sample-Koordinaten) für **Match Rating v3** anbinden.
