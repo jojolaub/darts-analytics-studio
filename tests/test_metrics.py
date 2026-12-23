@@ -10,6 +10,7 @@ from darts_stats.metrics.functional_double import functional_double_rate
 from darts_stats.metrics.match_rating import player_match_rating_v1
 from darts_stats.metrics.opponent_effect import opponent_over_underperformance
 from darts_stats.metrics.opponent_reaction import (
+    functional_double_after_opponent_error,
     punish_weak_opponent_visit,
     response_to_strong_opponent_visit,
 )
@@ -192,3 +193,10 @@ def test_match_rating_tilt_and_opponent_reactions(mem_con: duckdb.DuckDBPyConnec
     assert row_w["avg_after_weak_opp"] == pytest.approx(140.0)
     assert row_w["avg_after_normal_opp"] == pytest.approx(70.5)
     assert row_w["punish_weak_delta_pts"] == pytest.approx(69.5)
+
+    # Functional Doppelquote nach Gegnerfehler (V1 & V2: Doppel-Miss -> 2/2 = 100%, V3 & V4: kein Fehler -> 1/2 = 50%)
+    df_err_dbl = functional_double_after_opponent_error(mem_con, max_opp_points=45, min_error_double_visits=1)
+    row_e = df_err_dbl.filter(df_err_dbl["player_id"] == "A").to_dicts()[0]
+    assert row_e["func_dbl_after_opp_error_pct"] == pytest.approx(100.0)
+    assert row_e["func_dbl_normal_pct"] == pytest.approx(50.0)
+    assert row_e["error_vs_normal_dbl_pp"] == pytest.approx(50.0)

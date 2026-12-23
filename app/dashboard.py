@@ -23,6 +23,7 @@ from darts_stats.metrics.match_rating import player_match_rating_v1
 from darts_stats.metrics.open_data_insights import favorite_doubles_profile
 from darts_stats.metrics.opponent_effect import opponent_over_underperformance
 from darts_stats.metrics.opponent_reaction import (
+    functional_double_after_opponent_error,
     punish_weak_opponent_visit,
     response_to_strong_opponent_visit,
 )
@@ -637,23 +638,42 @@ def main() -> None:
         if len(df_opp) == 0:
             st.info("Keine Daten fuer diese Kombination aus Turnier-, Gegner-Ranglisten- und Min.-Spiele-Filter.")
         else:
+            opp_display_mode = st.radio(
+                "Darstellung der Abweichung:",
+                options=["Absolute Abweichung (Punkte / pp)", "Relative Abweichung / Delta (%)"],
+                index=0,
+                horizontal=True,
+            )
+            df_opp_plot = df_opp.with_columns(
+                [
+                    ((pl.col("over_under_quotient") - 1.0) * 100.0).round(2).alias("avg_rel_delta_pct"),
+                    ((pl.col("opp_dbl_quotient") - 1.0) * 100.0).round(2).alias("dbl_rel_delta_pct"),
+                ]
+            )
+            is_abs = opp_display_mode.startswith("Absolute")
+            avg_col = "avg_delta_pts" if is_abs else "avg_rel_delta_pct"
+            dbl_col = "opp_dbl_delta_pp" if is_abs else "dbl_rel_delta_pct"
+            avg_label = "Absolute Abweichung Gegner-Avg (Punkte)" if is_abs else "Relative Abweichung Gegner-Avg (%)"
+            dbl_label = "Absolute Abweichung Gegner-Checkout (pp)" if is_abs else "Relative Abweichung Gegner-Checkout (%)"
+
             c_left, c_right = st.columns(2, gap="large")
             with c_left:
                 fig_opp_avg = px.bar(
-                    df_opp.sort("over_under_quotient").head(20).to_pandas(),
-                    x="avg_delta_pts",
+                    df_opp_plot.sort(avg_col).head(20).to_pandas(),
+                    x=avg_col,
                     y="player_name",
                     orientation="h",
                     color="over_under_quotient",
                     color_continuous_scale=[[0, "#34D399"], [0.5, "#334155"], [1, "#F43F5E"]],
                     color_continuous_midpoint=1.0,
-                    text="over_under_quotient",
-                    title="Gegner-Average vs. Jahres-Baseline (Delta in Punkten)",
-                    labels={"avg_delta_pts": "Abweichung Gegner-Avg (Punkte)", "player_name": ""},
+                    text=avg_col,
+                    title=f"Gegner-Average vs. Jahres-Baseline ({'Absolut' if is_abs else 'Relativ %'})",
+                    labels={avg_col: avg_label, "player_name": ""},
                     hover_data=[
                         "world_rank",
                         "opp_avg_vs_player",
                         "opp_baseline_avg",
+                        "avg_delta_pts",
                         "over_under_quotient",
                         "matches_played",
                     ],
@@ -664,20 +684,21 @@ def main() -> None:
 
             with c_right:
                 fig_opp_dbl = px.bar(
-                    df_opp.sort("opp_dbl_delta_pp").head(20).to_pandas(),
-                    x="opp_dbl_delta_pp",
+                    df_opp_plot.sort(dbl_col).head(20).to_pandas(),
+                    x=dbl_col,
                     y="player_name",
                     orientation="h",
                     color="opp_dbl_quotient",
                     color_continuous_scale=[[0, "#34D399"], [0.5, "#334155"], [1, "#F43F5E"]],
                     color_continuous_midpoint=1.0,
-                    text="opp_dbl_delta_pp",
-                    title="Gegner-Checkout-Quote vs. Jahres-Baseline (Delta in pp)",
-                    labels={"opp_dbl_delta_pp": "Abweichung Gegner-Doppelquote (pp)", "player_name": ""},
+                    text=dbl_col,
+                    title=f"Gegner-Checkout-Quote vs. Jahres-Baseline ({'Absolut' if is_abs else 'Relativ %'})",
+                    labels={dbl_col: dbl_label, "player_name": ""},
                     hover_data=[
                         "world_rank",
                         "opp_dbl_pct_vs_player",
                         "opp_baseline_dbl_pct",
+                        "opp_dbl_delta_pp",
                         "opp_dbl_quotient",
                         "matches_played",
                     ],
@@ -689,19 +710,16 @@ def main() -> None:
             # Kombi-Matrix: Average-Effekt vs. Checkout-Effekt
             show_names_opp = st.checkbox("Spielernamen im Kombi-Scatter anzeigen", value=True, key="opp_names")
             fig_opp_sc = px.scatter(
-                df_opp.to_pandas(),
-                x="avg_delta_pts",
-                y="opp_dbl_delta_pp",
+                df_opp_plot.to_pandas(),
+                x=avg_col,
+                y=dbl_col,
                 size="matches_played",
                 color="over_under_quotient",
                 color_continuous_scale="Blues_r",
                 text="player_name" if show_names_opp else None,
                 hover_name="player_name",
-                title="Kombi-Matrix: Gegner Average-Delta vs. Gegner Checkout-Delta",
-                labels={
-                    "avg_delta_pts": "Gegner Average-Delta (Punkte)",
-                    "opp_dbl_delta_pp": "Gegner Checkout-Delta (Prozentpunkte)",
-                },
+                title=f"Kombi-Matrix: Gegner Average vs. Gegner Checkout ({'Absolut' if is_abs else 'Relativ %'})",
+                labels={avg_col: avg_label, dbl_col: dbl_label},
                 hover_data=["world_rank", "matches_played", "opp_avg_vs_player", "opp_dbl_pct_vs_player"],
             )
             if show_names_opp:
@@ -1043,6 +1061,66 @@ def main() -> None:
                 fig_wk.add_vline(x=0, line_dash="dash", line_color="#64748B")
                 fig_wk.update_layout(yaxis={"categoryorder": "total ascending"})
                 st.plotly_chart(style_fig(fig_wk, height=480), width="stretch")
+
+        st.divider()
+
+        section_header(
+            "Stufe 2 • Klinisches Bestrafen",
+            "Functional Doppelquote nach Gegnerfehler",
+            "Misst, wie oft ein Spieler seine Doppel-Aufnahme zumacht, direkt nachdem der Gegner ein Doppel verworfen oder schwach (< 45 / < 60) gescort hat.",
+            """
+            **Was zaehlt als Gegnerfehler?**
+            Die unmittelbar vorherige Aufnahme des Gegners war entweder:
+            1. **Vergebener Doppel-Dart** (`opp_missed_double_prev_visit = True`), **oder**
+            2. **Schwache Aufnahme** unter dem gewaehlten Schwellenwert (`< 45` oder `< 60`).
+
+            **Formel:** `Checkouts / Doppel-Aufnahmen direkt nach Gegnerfehler` (Functional Doppelquote)
+            im Vergleich zu normalen Doppel-Aufnahmen (`error_vs_normal_dbl_pp`).
+            """,
+        )
+        df_err_dbl = filter_displayed_players(
+            functional_double_after_opponent_error(
+                con,
+                max_opp_points=weak_thresh,
+                tournament_scope=tournament_scope,
+                max_opp_rank=max_opp_rank,
+                min_error_double_visits=max(3, min_matches),
+                min_matches=min_matches,
+            ),
+            allowed_s2_players,
+            max_display_rank,
+            selected_players,
+        )
+        if len(df_err_dbl) == 0:
+            st.info("Zu wenige Doppel-Aufnahmen nach Gegnerfehlern bei diesen Filtern.")
+        else:
+            df_err_long = (
+                df_err_dbl.head(20)
+                .select(["player_name", "func_dbl_after_opp_error_pct", "func_dbl_normal_pct"])
+                .unpivot(
+                    index="player_name",
+                    on=["func_dbl_after_opp_error_pct", "func_dbl_normal_pct"],
+                    variable_name="Situation",
+                    value_name="Functional Double (%)",
+                )
+                .with_columns(
+                    pl.when(pl.col("Situation") == "func_dbl_after_opp_error_pct")
+                    .then(pl.lit(f"Nach Gegnerfehler (Doppel-Miss oder <{weak_thresh})"))
+                    .otherwise(pl.lit("Ohne vorherigen Gegnerfehler"))
+                    .alias("Situation")
+                )
+            )
+            fig_err_dbl = px.bar(
+                df_err_long.to_pandas(),
+                x="player_name",
+                y="Functional Double (%)",
+                color="Situation",
+                barmode="group",
+                color_discrete_sequence=["#34D399", "#334155"],
+                title="Functional Doppelquote nach Gegnerfehler vs. Normal (Top 20)",
+            )
+            fig_err_dbl.update_layout(xaxis_tickangle=-35)
+            st.plotly_chart(style_fig(fig_err_dbl, height=400), width="stretch")
 
         st.divider()
 

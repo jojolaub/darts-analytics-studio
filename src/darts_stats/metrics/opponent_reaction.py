@@ -109,3 +109,68 @@ def punish_weak_opponent_visit(
             min_events,
         ],
     )
+
+
+def functional_double_after_opponent_error(
+    con: duckdb.DuckDBPyConnection,
+    max_opp_points: int = 45,
+    tournament_scope: str = "all",
+    max_opp_rank: int | None = None,
+    min_error_double_visits: int = 5,
+    min_matches: int = 1,
+) -> pl.DataFrame:
+    """Functional Doppelquote direkt nach einem Gegnerfehler (vergebenes Doppel ODER schwache Aufnahme < max_opp_points)."""
+    where_sql = visit_scope_where(tournament_scope, max_opp_rank)
+    return query_pl(
+        con,
+        f"""
+        WITH flagged AS (
+            SELECT
+                match_id,
+                player_id,
+                player_name,
+                player_rank,
+                is_checkout,
+                double_attempts,
+                (
+                    opp_missed_double_prev_visit = TRUE
+                    OR (opp_points_prev_visit IS NOT NULL AND opp_points_prev_visit < ?)
+                ) AS is_opp_error_prev_visit
+            FROM visits
+            WHERE {where_sql}
+              AND double_attempts > 0
+        )
+        SELECT
+            player_id,
+            player_name,
+            MIN(player_rank) AS world_rank,
+            COUNT(DISTINCT match_id) AS matches_played,
+            SUM(CASE WHEN is_opp_error_prev_visit THEN 1 ELSE 0 END) AS error_double_visits,
+            SUM(CASE WHEN is_opp_error_prev_visit AND is_checkout THEN 1 ELSE 0 END) AS error_checkouts,
+            ROUND(
+                100.0 * SUM(CASE WHEN is_opp_error_prev_visit AND is_checkout THEN 1 ELSE 0 END)
+                / NULLIF(SUM(CASE WHEN is_opp_error_prev_visit THEN 1 ELSE 0 END), 0),
+                2
+            ) AS func_dbl_after_opp_error_pct,
+            SUM(CASE WHEN NOT is_opp_error_prev_visit THEN 1 ELSE 0 END) AS normal_double_visits,
+            ROUND(
+                100.0 * SUM(CASE WHEN NOT is_opp_error_prev_visit AND is_checkout THEN 1 ELSE 0 END)
+                / NULLIF(SUM(CASE WHEN NOT is_opp_error_prev_visit THEN 1 ELSE 0 END), 0),
+                2
+            ) AS func_dbl_normal_pct,
+            ROUND(
+                (100.0 * SUM(CASE WHEN is_opp_error_prev_visit AND is_checkout THEN 1 ELSE 0 END)
+                 / NULLIF(SUM(CASE WHEN is_opp_error_prev_visit THEN 1 ELSE 0 END), 0))
+                -
+                (100.0 * SUM(CASE WHEN NOT is_opp_error_prev_visit AND is_checkout THEN 1 ELSE 0 END)
+                 / NULLIF(SUM(CASE WHEN NOT is_opp_error_prev_visit THEN 1 ELSE 0 END), 0)),
+                2
+            ) AS error_vs_normal_dbl_pp
+        FROM flagged
+        GROUP BY player_id, player_name
+        HAVING COUNT(DISTINCT match_id) >= ?
+           AND SUM(CASE WHEN is_opp_error_prev_visit THEN 1 ELSE 0 END) >= ?
+        ORDER BY func_dbl_after_opp_error_pct DESC
+        """,
+        [max_opp_points, min_matches, min_error_double_visits],
+    )
