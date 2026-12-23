@@ -6,7 +6,12 @@ import duckdb
 import pytest
 
 from darts_stats.metrics.bonus_metrics import bounce_back_tilt_index
+from darts_stats.metrics.champion_dna import champion_dna_analysis
 from darts_stats.metrics.functional_double import functional_double_rate
+from darts_stats.metrics.level_scaling import (
+    performance_by_opponent_avg,
+    performance_by_opponent_rank,
+)
 from darts_stats.metrics.match_rating import player_match_rating_v1
 from darts_stats.metrics.opponent_effect import opponent_over_underperformance
 from darts_stats.metrics.opponent_reaction import (
@@ -19,6 +24,11 @@ from darts_stats.metrics.pressure_checkout import (
     pressure_checkout_summary,
 )
 from darts_stats.metrics.punish_missed_double import punish_after_opponent_missed_double
+from darts_stats.metrics.transition_effects import (
+    checkout_after_opponent_transition,
+    opponent_checkout_after_my_transition,
+    own_flow_checkout_and_setup_architect,
+)
 
 
 @pytest.fixture
@@ -200,3 +210,132 @@ def test_match_rating_tilt_and_opponent_reactions(mem_con: duckdb.DuckDBPyConnec
     assert row_e["func_dbl_after_opp_error_pct"] == pytest.approx(100.0)
     assert row_e["func_dbl_normal_pct"] == pytest.approx(50.0)
     assert row_e["error_vs_normal_dbl_pp"] == pytest.approx(50.0)
+
+
+def test_champion_dna_analysis_separates_elite_from_floor_monster() -> None:
+    con = duckdb.connect(":memory:")
+    con.execute(
+        """
+        CREATE TABLE open_order_of_merit (month_end VARCHAR, position INTEGER, participant_id INTEGER, name VARCHAR, money BIGINT);
+        INSERT INTO open_order_of_merit VALUES
+            ('2026-12-31', 1, 101, 'Champion Spieler', 2500000),
+            ('2026-12-31', 13, 102, 'Floor Monster', 600000);
+
+        CREATE TABLE open_player_seasons (
+            participant_id INTEGER, season INTEGER, scope VARCHAR, matches INTEGER, wins INTEGER,
+            legs_won INTEGER, legs_lost INTEGER, legs_won_tracked INTEGER, darts_per_leg_won DOUBLE,
+            legs_12 INTEGER, legs_15 INTEGER, b0_59 INTEGER, b140_179 INTEGER, b180 INTEGER,
+            dbl_attempts INTEGER, dbl_hits INTEGER, deciding_legs INTEGER, deciding_won INTEGER
+        );
+        INSERT INTO open_player_seasons VALUES
+            (101, 2026, 'all', 100, 80, 500, 330, 500, 14.3, 120, 375, 200, 180, 70, 800, 340, 20, 14),
+            (102, 2026, 'all', 100, 72, 500, 350, 500, 14.9,  65, 330, 220, 170, 60, 800, 330, 20, 11);
+
+        CREATE TABLE open_player_splits (
+            participant_id INTEGER, season INTEGER, split VARCHAR, split_value VARCHAR,
+            matches INTEGER, wins INTEGER, holds INTEGER, legs_on_throw INTEGER, breaks INTEGER, legs_against_throw INTEGER
+        );
+        INSERT INTO open_player_splits VALUES
+            (101, 2026, 'stage', 'tv',    50, 40, 185, 250, 105, 250),
+            (101, 2026, 'stage', 'floor', 50, 42, 195, 250, 120, 250),
+            (102, 2026, 'stage', 'tv',    20,  8,  60, 100,  40, 100),
+            (102, 2026, 'stage', 'floor', 80, 64, 300, 400, 196, 400);
+
+        CREATE TABLE open_head_to_head (player_a INTEGER, player_b INTEGER, matches INTEGER, wins_a INTEGER, wins_b INTEGER);
+        INSERT INTO open_head_to_head VALUES
+            (101, 101, 40, 28, 12),
+            (102, 101, 30,  9, 21);
+
+        CREATE TABLE open_predictions_backtest (date VARCHAR, p1_id INTEGER, p2_id INTEGER, p1_win_prob DOUBLE, p1_won INTEGER);
+        INSERT INTO open_predictions_backtest VALUES
+            ('2026-05-01', 101, 999, 0.50, 1),
+            ('2026-05-02', 101, 999, 0.45, 1),
+            ('2026-05-03', 102, 999, 0.50, 0),
+            ('2026-05-04', 102, 999, 0.48, 0);
+        """
+    )
+    df = champion_dna_analysis(con, seasons=[2026], min_matches=10, min_est_avg=80.0)
+    con.close()
+    assert len(df) == 2
+    champ = df.filter(df["name"] == "Champion Spieler").to_dicts()[0]
+    floor_m = df.filter(df["name"] == "Floor Monster").to_dicts()[0]
+    assert champ["champion_dna_score"] > floor_m["champion_dna_score"] + 30.0
+    assert champ["player_archetype"] == "Elite-Champion"
+    assert floor_m["player_archetype"] == "Floor-Dominator (TV-Drop)"
+
+
+def test_level_scaling_and_finish_transitions() -> None:
+    con = duckdb.connect(":memory:")
+    con.execute(
+        """
+        CREATE TABLE matches (
+            match_id VARCHAR, is_televised BOOLEAN, is_major BOOLEAN, winner_id VARCHAR,
+            player1_id VARCHAR, player1_name VARCHAR, player1_rank INTEGER,
+            player2_id VARCHAR, player2_name VARCHAR, player2_rank INTEGER,
+            player1_legs INTEGER, player2_legs INTEGER,
+            player1_avg DOUBLE, player2_avg DOUBLE,
+            player1_dbl_hits INTEGER, player1_dbl_attempts INTEGER,
+            player2_dbl_hits INTEGER, player2_dbl_attempts INTEGER
+        );
+        INSERT INTO matches VALUES
+            ('M1', TRUE, TRUE,  'A', 'A', 'A', 1, 'B1', 'B1', 3,  6, 4, 104.0, 99.0, 6, 10, 4, 10),
+            ('M2', TRUE, TRUE,  'A', 'A', 'A', 1, 'B2', 'B2', 5,  6, 4, 102.0, 98.0, 6, 10, 4, 10),
+            ('M3', TRUE, FALSE, 'A', 'A', 'A', 1, 'C1', 'C1', 25, 6, 2,  95.0, 86.0, 6, 15, 2,  8),
+            ('M4', TRUE, FALSE, 'A', 'A', 'A', 1, 'C2', 'C2', 28, 6, 2,  93.0, 85.0, 6, 15, 2,  8);
+
+        CREATE TABLE visits (
+            visit_id VARCHAR, match_id VARCHAR, leg_id VARCHAR, leg_number INTEGER, visit_number INTEGER,
+            is_televised BOOLEAN, is_major BOOLEAN,
+            player_id VARCHAR, player_name VARCHAR, player_rank INTEGER,
+            opponent_id VARCHAR, opponent_name VARCHAR, opponent_rank INTEGER,
+            score_before INTEGER, points INTEGER, score_after INTEGER, opp_score_before INTEGER,
+            darts_used INTEGER, double_attempts INTEGER, is_checkout BOOLEAN, is_bust BOOLEAN, is_deciding_leg BOOLEAN,
+            opp_missed_double_prev_visit BOOLEAN, opp_double_attempts_prev_visit INTEGER,
+            opp_points_prev_visit INTEGER, opp_score_before_prev_visit INTEGER
+        );
+        INSERT INTO visits VALUES
+            -- 1) Gegner macht starken Transition-Shot (180 -> 40 via 140), A checkt danach eiskalt (100%)
+            ('T1', 'M1', 'L1', 1, 8, TRUE, TRUE, 'A', 'A', 1, 'B1', 'B1', 3,  32,  32,  0,  40, 2, 2, TRUE,  FALSE, FALSE, FALSE, 0, 140, 180),
+            -- Normale Doppel-Aufnahme von A ohne Gegner-Transition (0%)
+            ('T2', 'M1', 'L2', 2, 8, TRUE, TRUE, 'A', 'A', 1, 'B1', 'B1', 3,  32,  16, 16, 180, 3, 2, FALSE, FALSE, FALSE, FALSE, 0,  60, 240),
+            -- 2) A macht starken Transition-Shot (172 -> 32 via 140), Gegner B1 verfehlt danach sein Doppel (0%)
+            ('T3', 'M1', 'L3', 3, 7, TRUE, TRUE, 'A', 'A', 1, 'B1', 'B1', 3, 172, 140, 32,  40, 3, 0, FALSE, FALSE, FALSE, FALSE, 0, 100, 140),
+            ('T4', 'M1', 'L3', 3, 8, TRUE, TRUE, 'B1','B1',3, 'A',  'A',  1,  40,  20, 20,  32, 3, 3, FALSE, FALSE, FALSE, FALSE, 0, 140, 172),
+            -- A checkt anschliessend in L3 Besuch 9 im eigenen Flow nach seinem 140er Setup (100%)!
+            ('T5', 'M1', 'L3', 3, 9, TRUE, TRUE, 'A', 'A', 1, 'B1', 'B1', 3,  32,  32,  0,  20, 1, 1, TRUE,  FALSE, FALSE, TRUE,  3,  20,  40),
+            -- Normale Doppel-Aufnahme von B1 gegen A ohne vorherigen Transition-Shot von A (100%)
+            ('T6', 'M1', 'L4', 4, 8, TRUE, TRUE, 'B1','B1',3, 'A',  'A',  1,  40,  40,  0, 160, 1, 1, TRUE,  FALSE, FALSE, FALSE, 0,  45, 205);
+        """
+    )
+    _, rank_sum = performance_by_opponent_rank(con, min_matches_total=2)
+    ra = rank_sum.filter(rank_sum["player_id"] == "A").to_dicts()[0]
+    # Gegen Top 8: Schnitt aus 104 (10 Legs) & 102 (10 Legs) = 103.0; gegen 17-32: 95 & 93 (je 8 Legs) = 94.0 -> +9.0
+    assert ra["avg_vs_top8"] == pytest.approx(103.0)
+    assert ra["avg_vs_rank17_32"] == pytest.approx(94.0)
+    assert ra["top8_vs_lower_avg_delta"] == pytest.approx(9.0)
+
+    avg_sum = performance_by_opponent_avg(con, hot_threshold=96.0, cold_threshold=90.0, min_matches=2)
+    aa = avg_sum.filter(avg_sum["player_id"] == "A").to_dicts()[0]
+    assert aa["hot_vs_cold_avg_delta"] == pytest.approx(9.0)
+    assert aa["pace_coupling_corr"] > 0.9
+
+    # Transition 1: A nach Gegner-Transition (T1=100%, T5=keine Gegner-Trans, T2=keine Gegner-Trans -> baseline 1/2=50%)
+    df_my_res = checkout_after_opponent_transition(con, min_shock_visits=1)
+    r_res = df_my_res.filter(df_my_res["player_id"] == "A").to_dicts()[0]
+    assert r_res["func_dbl_after_opp_transition_pct"] == pytest.approx(100.0)
+    assert r_res["func_dbl_baseline_pct"] == pytest.approx(50.0)
+    assert r_res["transition_resilience_delta_pp"] == pytest.approx(50.0)
+
+    # Transition 2: Gegner-Checkout nach A's Transition (T4=0% vs T6=100% -> -100.0 pp!)
+    df_opp_drop = opponent_checkout_after_my_transition(con, min_induced_visits=1)
+    r_opp = df_opp_drop.filter(df_opp_drop["player_id"] == "A").to_dicts()[0]
+    assert r_opp["opp_func_dbl_after_my_transition_pct"] == pytest.approx(0.0)
+    assert r_opp["opp_func_dbl_normal_pct"] == pytest.approx(100.0)
+    assert r_opp["opp_checkout_delta_pp"] == pytest.approx(-100.0)
+
+    # Transition 3: Eigener Flow-Checkout (T5 nach T3 172->32 = 100%) + Setup-Architekt (T3: 172->32 = 100%)
+    df_flow = own_flow_checkout_and_setup_architect(con, min_flow_visits=1)
+    r_fl = df_flow.filter(df_flow["player_id"] == "A").to_dicts()[0]
+    assert r_fl["flow_func_dbl_pct"] == pytest.approx(100.0)
+    assert r_fl["prime_leave_architect_pct"] == pytest.approx(100.0)
+    con.close()

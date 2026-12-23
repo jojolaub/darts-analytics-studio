@@ -33,6 +33,9 @@ class CalibratedPlayer:
     punish_boost: float  # Bonus/Malus direkt nach vergebenem Gegner-Doppel
     strong_opp_response: float  # Reaktion nach 140+/180 des Gegners
     weak_opp_punish: float  # Bestrafung nach <45/<60 des Gegners
+    level_scaling: float  # + = steigert sich gegen Top-8/starke Gegner, - = baut gegen Top-8 ab
+    transition_resilience: float  # Checkout-Stabilitaet nach starkem Finish-Uebergang des Gegners
+    setup_intimidation: float  # Wie stark drueckt ein eigener starker Finish-Uebergang den Gegner?
 
 
 def _load_calibrated_players(
@@ -111,6 +114,20 @@ def _load_calibrated_players(
             opp_avg_f = rng.uniform(0.98, 1.02)
             opp_dbl_f = rng.uniform(0.96, 1.04)
 
+        # Big-Game-Scaler (Champions wachsen mit Gegner-Niveau) vs. Floor-Dominatoren
+        if name in {"Luke Littler", "Michael van Gerwen", "Luke Humphries", "Gary Anderson", "James Wade", "Gerwyn Price"}:
+            lvl_scale = rng.uniform(0.020, 0.048)
+            trans_res = rng.uniform(0.02, 0.07)
+            setup_intim = rng.uniform(0.03, 0.08)
+        elif name in {"Wessel Nijman", "Chris Dobey", "Damon Heta", "Josh Rock", "Dave Chisnall"}:
+            lvl_scale = rng.uniform(-0.045, -0.015)
+            trans_res = rng.uniform(-0.07, -0.01)
+            setup_intim = rng.uniform(-0.02, 0.02)
+        else:
+            lvl_scale = rng.uniform(-0.025, 0.025)
+            trans_res = rng.uniform(-0.04, 0.04)
+            setup_intim = rng.uniform(-0.02, 0.04)
+
         players.append(
             CalibratedPlayer(
                 player_id=pid,
@@ -124,6 +141,9 @@ def _load_calibrated_players(
                 punish_boost=rng.uniform(-0.04, 0.08),
                 strong_opp_response=rng.uniform(-0.035, 0.045),
                 weak_opp_punish=rng.uniform(-0.025, 0.050),
+                level_scaling=lvl_scale,
+                transition_resilience=trans_res,
+                setup_intimidation=setup_intim,
             )
         )
     return players
@@ -139,14 +159,19 @@ def _load_checkout_lookup(con: duckdb.DuckDBPyConnection) -> dict[int, float]:
 def _sample_scoring_visit(
     rng: random.Random,
     player: CalibratedPlayer,
-    opp_factor: float,
+    opponent: CalibratedPlayer,
     prev_opp_points: int | None,
 ) -> int:
     w0, w60, w100, w140, w180 = player.band_weights
-    shift = (opp_factor - 1.0) * 1.4
+    shift = (opponent.opp_avg_factor - 1.0) * 1.4
+    # Level-Scaling je nach Gegner-Weltrangliste (Top 8 vs. Rang 17-32)
+    if opponent.world_rank <= 8:
+        shift += player.level_scaling * 1.2
+    elif opponent.world_rank > 16:
+        shift -= player.level_scaling * 0.8
     if prev_opp_points is not None:
         if prev_opp_points >= 140:
-            shift += player.strong_opp_response * (1.3 if prev_opp_points == 180 else 1.0)
+            shift += player.strong_opp_response * (1.3 if prev_opp_points == 180 else 1.0) + player.level_scaling * 0.5
         elif prev_opp_points < 60:
             shift += player.weak_opp_punish * (1.25 if prev_opp_points < 45 else 0.85)
 
@@ -176,6 +201,7 @@ def _simulate_finish_visit(
     score_before: int,
     opp_score_before: int,
     opp_missed_double_prev: bool,
+    opp_strong_transition_prev: bool,
     is_deciding_leg: bool,
     checkout_lookup: dict[int, float],
 ) -> tuple[int, int, int, int, bool, bool]:
@@ -194,6 +220,12 @@ def _simulate_finish_visit(
     if under_pressure:
         clutch_ratio = player.clutch_prob / max(0.15, player.dbl_prob)
         visit_checkout_prob *= 0.65 + 0.35 * clutch_ratio
+
+    if opp_strong_transition_prev:
+        visit_checkout_prob = min(
+            0.95,
+            max(0.01, visit_checkout_prob + player.transition_resilience - opponent.setup_intimidation),
+        )
 
     if opp_missed_double_prev:
         visit_checkout_prob = min(0.95, max(0.01, visit_checkout_prob + player.punish_boost))
@@ -337,11 +369,23 @@ def generate_calibrated_stage2_dataset(
                 score_before = scores[thrower.player_id]
                 opp_score_before = scores[opponent.player_id]
                 opp_missed_double_prev = prev_opp_double_attempts > 0
+                opp_strong_trans_prev = (
+                    prev_opp_score_before is not None
+                    and prev_opp_score_before > 60
+                    and (prev_opp_points or 0) >= 100
+                    and opp_score_before <= 60
+                )
 
                 if score_before > 170:
                     pts = _sample_scoring_visit(
-                        rng, thrower, opponent.opp_avg_factor, prev_opp_points
+                        rng, thrower, opponent, prev_opp_points
                     )
+                    # Realistisches Setup-Management im Uebergangsbereich (171..230): Top-Spieler stellen haeufiger 32/40/36
+                    if 171 <= score_before <= 220 and pts >= score_before - 60 and rng.random() < (0.45 + thrower.dbl_prob * 0.6):
+                        desired_leave = rng.choice([32, 40, 36, 24, 16, 50])
+                        cand_pts = score_before - desired_leave
+                        if 60 <= cand_pts <= 180:
+                            pts = cand_pts
                     if score_before - pts < 2:
                         pts = max(0, score_before - 32)
                     score_after = score_before - pts
@@ -357,6 +401,7 @@ def generate_calibrated_stage2_dataset(
                         score_before=score_before,
                         opp_score_before=opp_score_before,
                         opp_missed_double_prev=opp_missed_double_prev,
+                        opp_strong_transition_prev=opp_strong_trans_prev,
                         is_deciding_leg=is_deciding,
                         checkout_lookup=checkout_lookup,
                     )

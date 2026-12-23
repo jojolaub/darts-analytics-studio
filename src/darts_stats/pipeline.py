@@ -9,7 +9,12 @@ from darts_stats.config import GOLD_DIR, ensure_directories
 from darts_stats.db import get_connection
 from darts_stats.ingestion.calibrated_stage2_generator import generate_calibrated_stage2_dataset
 from darts_stats.ingestion.open_data import ingest_open_data
+from darts_stats.metrics.champion_dna import champion_dna_analysis
 from darts_stats.metrics.functional_double import functional_double_rate
+from darts_stats.metrics.level_scaling import (
+    performance_by_opponent_avg,
+    performance_by_opponent_rank,
+)
 from darts_stats.metrics.open_data_insights import clutch_vs_normal_doubles
 from darts_stats.metrics.opponent_effect import opponent_over_underperformance
 from darts_stats.metrics.pressure_checkout import (
@@ -17,6 +22,11 @@ from darts_stats.metrics.pressure_checkout import (
     pressure_checkout_summary,
 )
 from darts_stats.metrics.punish_missed_double import punish_after_opponent_missed_double
+from darts_stats.metrics.transition_effects import (
+    checkout_after_opponent_transition,
+    opponent_checkout_after_my_transition,
+    own_flow_checkout_and_setup_architect,
+)
 
 
 def _save_gold(name: str, df: pl.DataFrame) -> None:
@@ -45,13 +55,20 @@ def run_pipeline(num_sim_matches: int = 600, seed: int = 42) -> dict[str, pl.Dat
             print(f"  - {tbl}: {cnt:,} Zeilen")
 
         print("\n=== 3. GOLD METRIKEN BERECHNEN ===")
+        _, rank_scaling_summary = performance_by_opponent_rank(con, min_matches_total=5)
         gold_tables: dict[str, pl.DataFrame] = {
+            "pdc_real_champion_dna": champion_dna_analysis(con, seasons=[2025, 2026], max_world_rank=40),
             "pdc_real_clutch_doubles": clutch_vs_normal_doubles(con, season=2026),
             "stage1_opponent_over_under": opponent_over_underperformance(con, min_matches=5),
+            "stage1_level_scaling_by_rank": rank_scaling_summary,
+            "stage1_level_scaling_by_opp_avg": performance_by_opponent_avg(con, min_matches=5),
             "stage2_functional_double": functional_double_rate(con, min_double_visits=20),
             "stage2_pressure_summary": pressure_checkout_summary(con, min_pressure_visits=15),
             "stage2_pressure_buckets": pressure_checkout_buckets(con, min_visits_per_bucket=10),
             "stage2_punish_missed_double": punish_after_opponent_missed_double(con, min_punish_double_visits=10),
+            "stage2_transition_my_resilience": checkout_after_opponent_transition(con, min_shock_visits=5),
+            "stage2_transition_opp_shock": opponent_checkout_after_my_transition(con, min_induced_visits=5),
+            "stage2_transition_flow_architect": own_flow_checkout_and_setup_architect(con, min_flow_visits=5),
         }
 
         for name, df in gold_tables.items():

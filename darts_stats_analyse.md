@@ -181,3 +181,36 @@ Wenn du deine Tabellen von Anfang an hierarchisch trennst, kannst du alle Datenq
 3. **Phase 3 (Das Traum-Projekt – Match Rating):**
    * **Match Rating v1 & v2** (inkl. Nachbarsegment-Genauigkeit) bauen und in einem kleinen **Streamlit-Dashboard** visualisieren.
    * Optional: Koordinaten-Daten (z. B. eigene Autodarts-/Scolia-Sessions oder Sample-Koordinaten) für **Match Rating v3** anbinden.
+
+
+---
+
+## 7. Empirische Erfolgs-Analyse (Echte PDC-Daten): Das „Nijman-Paradoxon“ & die 5 Säulen der Champion-DNA
+
+Warum gewinnen **Luke Littler, Luke Humphries, Gerwyn Price, Michael van Gerwen, Gary Anderson, Jonny Clayton oder James Wade** große TV-Matches und Majors, während extrem starke Scorer wie **Wessel Nijman** (`72,0 %` Gesamtsiegquote, `14,96` Darts pro gewonnenem Leg, `124,0` Floor Hold+Break) oder **Chris Dobey** (`120,1` Floor Hold+Break) in großen Spielen regelmäßig scheitern?
+
+Eine vollständige Korrelations- und Split-Analyse über alle echten PDC-Tabellen (`player-seasons`, `player-splits`, `head-to-head`, `predictions-backtest`, `order-of-merit-history` bis Ende 2026) identifiziert **5 statistische Dimensionen**, die wahre Champions von reinen „Floor-Monstern“ trennen:
+
+### 1. Stage Retention (TV- vs. Floor-Stabilität)
+* **Befund:** Wessel Nijman erreicht auf dem ProTour-Floor einen Weltklasse-Wert von **`124,0` Hold+Break** (`77,1 %` Siegquote) – bricht auf TV-Bühnen aber um **`-23,7` Punkte auf `100,3` Hold+Break** (`42,9 %` Siegquote = **`-34,2 pp`**) ein! Derselbe Effekt zeigt sich bei Chris Dobey (`-28,1` Hold+Break, `-34,1 pp` Siegquote).
+* **Champions:** Luke Littler (`115,9` TV Hold+Break), Luke Humphries (`110,2`), Gerwyn Price (`110,0`) und Bühnen-Spezialisten wie James Wade (`109,6`, auf TV sogar **`+1,1` besser** als auf dem Floor!) oder Gary Anderson (`108,4`, nur `-0,8` Differenz) konservieren ihr Spiel unter TV-Druck.
+
+### 2. Die Top-10-Ceiling-Barriere (`Win % vs. Top 10`)
+* **Befund:** Weltweit halten nur **vier Spieler** eine direkte Head-to-Head-Siegquote von über `50 %` gegen die Top 10 der Weltrangliste:
+  * **Luke Littler (`69,4 %`)**, **Michael van Gerwen (`61,5 %`)**, **Luke Humphries (`55,8 %`)**, **Gerwyn Price (`51,0 %`)** (dicht gefolgt von Gary Anderson `49,8 %` und Jonny Clayton `48,9 %`).
+  * Bemerkenswert: **MVG** steigert seine Siegquote gegen Top-10-Gegner sogar um **`+2,4 pp`** gegenüber seinem allgemeinen Saisonschnitt!
+  * **Wessel Nijman** hingegen fällt gegen Top-10-Gegner um **`-40,1 pp`** (von `72,0 %` auf **`31,9 %`**) ab.
+
+### 3. 12-Darter Kill-Shot-Ceiling (`<= 12 Darts` vs. `<= 15 Darts`)
+* **Spearman-Korrelation mit Weltranglisten-Preisgeld:** $\rho = +0,702$.
+* **Mathematische Erklärung:** Gegen Rang #60 auf dem Floor gewinnt ein konstanter 15-Darter fast jedes Leg. Gegen einen Top-5-Spieler bei dessen Anwurf auf TV reicht ein 15-Darter **nicht** zum Break, weil der Gegner nach 12–14 Darts bereits gecheckt hat.
+* **Zahlen:** Nijman gewinnt zwar `66,2 %` seiner Legs in $\le 15$ Darts, aber nur **`14,06 %` in $\le 12$ Darts** (niedrigste Explosionsquote der Top-Scorer: nur `21,2 %` seiner schnellen Legs sind $\le 12$-Darter). Zum Vergleich: **Luke Littler `24,40 %`** (`32,3 %` Anteil), **Luke Humphries `19,22 %`**, **Gary Anderson `18,66 %`**, **Gerwyn Price `17,37 %`**.
+
+### 4. TV Coin-Flip Clutch-Rate & TV Wins Over Expected (8.841 echte TV-Spiele)
+* **Befund:** Betrachtet man ausschließlich enge TV-Spiele auf Augenhöhe oder als leichter Außenseiter (`Vorab-Siegwahrscheinlichkeit <= 55 %`):
+  * **Champions:** Luke Littler (**`71,4 %`** Siege, `+9,7 %` Wins Over Expected), Gary Anderson (**`56,5 %`**), James Wade (**`55,0 %`**, `+9,3 %` WoE), Michael van Gerwen (**`52,5 %`**, `+5,3 %` WoE), Rob Cross (**`49,4 %`**).
+  * **Floor-Scorer mit TV-Blockade:** Wessel Nijman (**`27,3 %`**, `-29,3 %` WoE), Damon Heta (**`28,1 %`**), Josh Rock (**`32,8 %`**), Dirk van Duijvenbode (**`35,7 %`**).
+
+### 5. Match-Timing-Effizienz & Power-to-Low Ratio
+* **Match-Timing-Effizienz (`Match Win % minus Leg Win %`):** Hat mit **$\rho = +0,701$** eine stärkere Korrelation mit dem Weltranglisten-Preisgeld als die reine Doppelquote ($\rho = +0,435$)! Sie misst, wer die *entscheidenden* Legs gewinnt (6:5-Siege statt 6:0-Blowouts gegen schwache Gegner). Weltspitze: **Luke Littler (`+20,08 pp`)**, **Luke Humphries (`+13,80 pp`)**, **Gerwyn Price (`+11,64 pp`)**, **Jonny Clayton (`+11,04 pp`)**.
+* **Power-to-Low Ratio (`140+ Aufnahmen / <60 Aufnahmen`):** Nur eine Handvoll Spieler weltweit wirft mehr `140+`-Aufnahmen als `< 60`-Ausreißer (`Ratio > 1,0`): **Littler (`1,194`)**, **Humphries (`1,173`)**, **Anderson (`1,141`)**, **Bunting (`1,118`)**, **Clayton (`1,107`)**.

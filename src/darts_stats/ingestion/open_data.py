@@ -17,6 +17,10 @@ OPEN_DATA_TABLES: dict[str, str] = {
     "open_player_splits": "player-splits.csv",
     "open_leg_lengths": "leg-lengths.csv",
     "open_order_of_merit": "order-of-merit-history.csv",
+    "open_predictions_backtest": "predictions-backtest.csv",
+    "open_roll_of_honour": "roll-of-honour.csv",
+    "open_player_throw_splits": "player-throw-splits.csv",
+    "open_titles": "titles.csv",
 }
 
 

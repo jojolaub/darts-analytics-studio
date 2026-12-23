@@ -18,7 +18,13 @@ from darts_stats.metrics.bonus_metrics import (
     bounce_back_tilt_index,
     pdc_power_scoring_and_control,
 )
+from darts_stats.metrics.champion_dna import champion_dna_analysis
 from darts_stats.metrics.functional_double import functional_double_rate
+from darts_stats.metrics.level_scaling import (
+    performance_by_opponent_avg,
+    performance_by_opponent_rank,
+    real_pdc_woe_by_opponent_rank,
+)
 from darts_stats.metrics.match_rating import player_match_rating_v1
 from darts_stats.metrics.open_data_insights import favorite_doubles_profile
 from darts_stats.metrics.opponent_effect import opponent_over_underperformance
@@ -32,6 +38,11 @@ from darts_stats.metrics.pressure_checkout import (
     pressure_checkout_summary,
 )
 from darts_stats.metrics.punish_missed_double import punish_after_opponent_missed_double
+from darts_stats.metrics.transition_effects import (
+    checkout_after_opponent_transition,
+    opponent_checkout_after_my_transition,
+    own_flow_checkout_and_setup_architect,
+)
 
 st.set_page_config(
     page_title="Darts Analytics Studio",
@@ -502,18 +513,337 @@ def main() -> None:
     st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
 
     # -------------------------------------------------------------------------
-    # 6 KLARE TABS OHNE EMOJIS
+    # 9 KLARE TABS OHNE EMOJIS (CHAMPION-DNA + ALLE BESTEHENDEN & NEUEN TABS)
     # -------------------------------------------------------------------------
-    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
+    tab_dna, tab1, tab2, tab_lvl, tab3, tab4, tab_trans, tab5, tab6 = st.tabs(
         [
+            "Champion-DNA",
             "Match Rating v1",
-            "Gegner-Effekt (Avg & Checkout)",
-            "Druck-Swing & Functional Double",
-            "Punish nach Gegner-Doppelfehler",
-            "Reaktion auf Gegner-Aufnahmen",
+            "Gegner-Effekt",
+            "Level-Scaling (vs. Rang & Avg)",
+            "Druck-Swing & Functional",
+            "Punish (Doppelfehler)",
+            "Finish-Uebergang & Setup-Schock",
+            "Gegner-Aufnahmen & Tilt",
             "Echte PDC Open Data",
         ]
     )
+
+    # =========================================================================
+    # TAB 0: CHAMPION-DNA (WARUM TOP-SPIELER GEWINNEN – 100 % ECHTE PDC-DATEN)
+    # =========================================================================
+    with tab_dna:
+        section_header(
+            "100 % Echte PDC-Daten • Empirische Erfolgs-Analyse",
+            "Champion-DNA: Warum Weltklasse-Spieler Titel gewinnen (und reine High-Scorer nicht)",
+            "Loest das 'Nijman-Paradoxon': Was unterscheidet Littler, Humphries, Price, MVG & Anderson von starken Floor-Scorern?",
+            """
+            **Hintergrund der Analyse (auf Basis aller echten PDC-Tabellen bis 2026):**
+            Spieler wie **Wessel Nijman** (`72,0 %` Gesamtsiegquote, `124,0` Floor Hold+Break) oder **Chris Dobey** (`120,1` Floor Hold+Break)
+            haben herausragende Roh- und Floor-Werte, gewinnen aber kaum grosse TV-Spiele gegen die Weltspitze.
+
+            Unsere Korrelations- und Split-Analyse zeigt **5 entscheidende Faktoren**, in denen echte Champions meilenweit vorne liegen:
+            1. **Top-10-Siegquote (25 %):** Direkte H2H-Siegquote gegen Top-10-Spieler (nur Littler `69,4 %`, MVG `61,5 %`, Humphries `55,8 %` und Price `51,0 %` liegen ueber `50 %` — Nijman faellt um `-40,1 pp` auf `31,9 %`!).
+            2. **TV Hold+Break-Dominanz & Stage-Retention (25 %):** Leg-Kontrolle auf der TV-Buehne statt nur auf dem ProTour-Floor (Nijman verliert auf TV `-23,7` Hold+Break-Punkte, Dobey `-28,1`, waehrend Littler `115,9`, Humphries `110,2`, Price `110,0` und Wade `109,6` halten).
+            3. **12-Darter Kill-Shot-Ceiling (20 %):** Anteil gewonnener Legs in `<= 12 Darts`. Auf dem Floor reichen konstante 15-Darter; gegen Top-5-Anwerfer auf TV braucht man 11–12-Darter zum Break (Littler `24,4 %`, Humphries `19,2 %`, Anderson `18,7 %` vs. Nijman `14,1 %`).
+            4. **TV Coin-Flip Clutch-Rate (15 %):** Siegquote in engen TV-Spielen (`Vorab-Siegwahrscheinlichkeit <= 55 %` aus 8.841 echten TV-Spielen): Littler `71,4 %`, Anderson `56,5 %`, Wade `55,0 %`, MVG `52,5 %` vs. Nijman `27,3 %`, Heta `28,1 %`, Rock `32,8 %`.
+            5. **Match-Timing-Effizienz & Power-to-Low Ratio (15 %):** `Match-Siegquote minus Leg-Siegquote` (Spearman-Korrelation `rho = +0,701` mit dem Weltranglisten-Preisgeld!) kombiniert mit dem Verhaeltnis aus `140+`-Aufnahmen zu `< 60`-Ausreissern (nur Top-Champions werfen mehr `140+` als `< 60`!).
+            """,
+        )
+
+        c_dna_opt1, c_dna_opt2 = st.columns([1.4, 2.0])
+        with c_dna_opt1:
+            dna_window = st.radio(
+                "Zeitfenster fuer Saison-Metriken:",
+                options=["2025–2026 (Empfohlen)", "2024–2026 (3 Jahre)", "Gewaehltes Sidebar-Jahr"],
+                horizontal=True,
+            )
+        with c_dna_opt2:
+            show_dna_names = st.checkbox("Spielernamen in allen Quadranten-Scattern anzeigen", value=True, key="dna_names")
+
+        if dna_window.startswith("2025"):
+            dna_seasons = [2025, 2026]
+        elif dna_window.startswith("2024"):
+            dna_seasons = [2024, 2025, 2026]
+        else:
+            dna_seasons = [selected_season] if selected_season is not None else [2024, 2025, 2026]
+
+        df_dna = champion_dna_analysis(
+            con,
+            seasons=dna_seasons,
+            max_world_rank=max_display_rank or 40,
+            min_matches=min_matches,
+            min_est_avg=min_avg,
+        )
+        if selected_players:
+            df_dna = df_dna.filter(pl.col("name").is_in(selected_players))
+
+        if len(df_dna) == 0:
+            st.info("Keine Spieler fuer diese Filterkombination gefunden (Min. Average oder Min. Spiele etwas senken).")
+        else:
+            # --- 1. Champion DNA Ranking + 5-Pillar Radar (inkl. Nijman-Vergleich) ---
+            c_dna_bar, c_dna_rad = st.columns([1.25, 1.0], gap="large")
+            with c_dna_bar:
+                fig_dna = px.bar(
+                    df_dna.head(25).to_pandas(),
+                    x="champion_dna_score",
+                    y="name",
+                    orientation="h",
+                    color="player_archetype",
+                    color_discrete_map={
+                        "Elite-Champion": "#60A5FA",
+                        "Stage-Spezialist": "#34D399",
+                        "Tour-Contender": "#475569",
+                        "Floor-Dominator (TV-Drop)": "#F43F5E",
+                    },
+                    text="champion_dna_score",
+                    title="Champion-DNA-Index (0–100) & Spielertyp-Klassifikation",
+                    labels={
+                        "champion_dna_score": "Champion-DNA-Index",
+                        "name": "",
+                        "player_archetype": "Archetyp",
+                    },
+                    hover_data=[
+                        "world_rank",
+                        "win_pct_vs_top10",
+                        "tv_hold_break",
+                        "floor_hold_break",
+                        "legs_12_pct",
+                        "tv_coinflip_win_pct",
+                    ],
+                )
+                fig_dna.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(style_fig(fig_dna, height=540), width="stretch")
+
+            with c_dna_rad:
+                avail_dna_names = df_dna["name"].to_list()
+                preferred_defaults = [
+                    p
+                    for p in ["Luke Littler", "Luke Humphries", "Michael van Gerwen", "Wessel Nijman"]
+                    if p in avail_dna_names
+                ]
+                if not preferred_defaults:
+                    preferred_defaults = avail_dna_names[:3]
+                dna_compare = st.multiselect(
+                    "Direktvergleich im 5-Saeulen-Profil (z. B. Champions vs. Nijman):",
+                    options=avail_dna_names,
+                    default=preferred_defaults,
+                    max_selections=5,
+                )
+                if dna_compare:
+                    dna_cats = [
+                        "Top-10 Siegquote",
+                        "TV Hold+Break",
+                        "12-Darter Ceiling",
+                        "TV Coin-Flip Clutch",
+                        "Timing & Power/Low",
+                    ]
+                    dna_colors = ["#60A5FA", "#34D399", "#A78BFA", "#F43F5E", "#FBBF24"]
+                    fig_dna_rad = go.Figure()
+                    for idx, pname in enumerate(dna_compare):
+                        r = df_dna.filter(pl.col("name") == pname).row(0, named=True)
+                        vals = [
+                            r["pillar_top10"],
+                            r["pillar_tv_control"],
+                            r["pillar_ceiling_12"],
+                            r["pillar_tv_clutch"],
+                            r["pillar_timing_consistency"],
+                        ]
+                        fig_dna_rad.add_trace(
+                            go.Scatterpolar(
+                                r=vals + [vals[0]],
+                                theta=dna_cats + [dna_cats[0]],
+                                fill="toself",
+                                line={"color": dna_colors[idx % len(dna_colors)], "width": 2},
+                                name=f"#{r['world_rank']} {pname} ({r['champion_dna_score']:.1f})",
+                            )
+                        )
+                    fig_dna_rad.update_layout(
+                        title="5-Saeulen Champion-DNA-Radar",
+                        polar={
+                            "bgcolor": "rgba(7, 11, 20, 0.72)",
+                            "radialaxis": {"visible": True, "range": [0, 100], "gridcolor": "rgba(96, 165, 250, 0.18)"},
+                            "angularaxis": {"gridcolor": "rgba(96, 165, 250, 0.18)"},
+                        },
+                    )
+                    st.plotly_chart(style_fig(fig_dna_rad, height=470), width="stretch")
+
+            st.divider()
+
+            # --- 2. Das Nijman-Paradoxon: Floor Hold+Break vs. TV Hold+Break ---
+            section_header(
+                "Faktor 1 • Buehnen-Stabilitaet (Stage Retention)",
+                "Das 'Nijman-Paradoxon': Floor-Dominanz vs. TV-Buehnen-Dominanz",
+                "Spieler unterhalb der gestrichelten Diagonale brechen auf TV-Buehnen im Vergleich zum ProTour-Floor ein.",
+                """
+                **Wie liest man diesen Quadranten-Plot?**
+                - **X-Achse (`Floor Hold+Break`):** Summe aus Anwurf-Haltequote und Breakquote auf dem ProTour-Floor (ohne Kameras/Publikum).
+                - **Y-Achse (`TV Hold+Break`):** Dieselbe Kennzahl auf grossen TV-Buehnen.
+                - **Gestrichelte Linie (`TV = Floor`):** Wer nahe oder ueber der Linie liegt (z. B. **James Wade**, **Gary Anderson**, **Martin Schindler**, **Nathan Aspinall**), bringt 100 % seines Niveaus auf die Buehne.
+                - **Rechts unten (rot):** Starke Floor-Dominatoren wie **Wessel Nijman** (`124,0` Floor -> `100,3` TV) oder **Chris Dobey** (`120,1` -> `92,0`), die auf der TV-Buehne ueber 20 Punkte verlieren.
+                - **Rechts oben (blau):** **Luke Littler**, **Luke Humphries**, **Gerwyn Price** — selbst mit leichtem TV-Abschlag wegen staerkerer Gegner bleiben sie auf TV klar ueber `110`!
+                """,
+            )
+            df_stage_valid = df_dna.filter(
+                pl.col("floor_hold_break").is_not_null() & pl.col("tv_hold_break").is_not_null()
+            )
+            if len(df_stage_valid) > 0:
+                fig_paradox = px.scatter(
+                    df_stage_valid.to_pandas(),
+                    x="floor_hold_break",
+                    y="tv_hold_break",
+                    color="player_archetype",
+                    size="champion_dna_score",
+                    color_discrete_map={
+                        "Elite-Champion": "#60A5FA",
+                        "Stage-Spezialist": "#34D399",
+                        "Tour-Contender": "#64748B",
+                        "Floor-Dominator (TV-Drop)": "#F43F5E",
+                    },
+                    text="name" if show_dna_names else None,
+                    hover_name="name",
+                    title="Floor Hold+Break vs. TV Hold+Break (Diagonale = kein Buehnen-Abfall)",
+                    labels={
+                        "floor_hold_break": "ProTour Floor: Hold % + Break %",
+                        "tv_hold_break": "TV-Buehne: Hold % + Break %",
+                        "player_archetype": "Archetyp",
+                    },
+                    hover_data=["world_rank", "stage_hb_retention", "floor_win_pct", "tv_win_pct"],
+                )
+                if show_dna_names:
+                    fig_paradox.update_traces(textposition="top center", textfont={"size": 10.5, "color": "#E2E8F0"})
+                fig_paradox.add_shape(
+                    type="line",
+                    x0=88,
+                    y0=88,
+                    x1=132,
+                    y1=132,
+                    line={"color": "rgba(148, 163, 184, 0.35)", "dash": "dash"},
+                )
+                st.plotly_chart(style_fig(fig_paradox, height=500), width="stretch")
+
+            st.divider()
+
+            # --- 3. Top-10-Barriere & TV Coin-Flip Clutch ---
+            section_header(
+                "Faktor 2 & 3 • Gegner-Ceiling & Enge TV-Matches",
+                "Bilanz gegen die Top 10 & Siegquote in engen TV-Duellen (Coin-Flips)",
+                "Links: Wer schlaegt tatsaechlich Top-10-Spieler? Rechts: Wer gewinnt 50/50- und Aussenseiter-Matches auf TV?",
+                """
+                **Warum diese beiden Kennzahlen Champions entlarven:**
+                - **Siegquote gegen Top 10 (`win_pct_vs_top10`):** Nur vier Spieler weltweit gewinnen langfristig mehr als die Haelfte ihrer Spiele gegen Top-10-Gegner (**Littler, MVG, Humphries, Price**). Bemerkenswert: **MVG** hat gegen die Top 10 sogar eine hoehere Siegquote (`61,5 %`) als im Saisonschnitt!
+                - **TV Coin-Flip Siegquote (`tv_coinflip_win_pct`):** Ausgewertet ueber 8.841 echte TV-Matches mit Vorab-Wahrscheinlichkeiten (`<= 55 %`, also ausgeglichene Duelle auf Augenhoehe). Hier trennt sich Nervenstaerke (**Littler `71 %`, Anderson `57 %`, Wade `55 %`, MVG `53 %`**) radikal von Top-Scorern mit TV-Blockade (**Nijman `27 %`, Heta `28 %`, Rock `33 %`**).
+                """,
+            )
+            c_t10, c_cf = st.columns(2, gap="large")
+            with c_t10:
+                df_t10_plot = df_dna.filter(pl.col("win_pct_vs_top10").is_not_null()).sort("win_pct_vs_top10", descending=True).head(20)
+                fig_t10 = px.bar(
+                    df_t10_plot.to_pandas(),
+                    x="win_pct_vs_top10",
+                    y="name",
+                    orientation="h",
+                    color="top10_dropoff_pp",
+                    color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#60A5FA"]],
+                    color_continuous_midpoint=-18.0,
+                    text="win_pct_vs_top10",
+                    title="Direkte H2H-Siegquote gegen Top-10-Spieler (%)",
+                    labels={"win_pct_vs_top10": "Siegquote vs. Top 10 (%)", "name": "", "top10_dropoff_pp": "Drop vs. Gesamt"},
+                    hover_data=["world_rank", "top10_dropoff_pp"],
+                )
+                fig_t10.add_vline(x=50, line_dash="dash", line_color="#60A5FA")
+                fig_t10.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(style_fig(fig_t10, height=480), width="stretch")
+
+            with c_cf:
+                df_cf_plot = df_dna.filter(pl.col("tv_coinflip_win_pct").is_not_null()).sort("tv_coinflip_win_pct", descending=True).head(20)
+                fig_cf = px.bar(
+                    df_cf_plot.to_pandas(),
+                    x="tv_coinflip_win_pct",
+                    y="name",
+                    orientation="h",
+                    color="tv_woe_pct",
+                    color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#34D399"]],
+                    color_continuous_midpoint=0.0,
+                    text="tv_coinflip_win_pct",
+                    title="TV Coin-Flip & Underdog-Siegquote (Vorab-Win-Prob <= 55 %)",
+                    labels={"tv_coinflip_win_pct": "TV Coin-Flip Siegquote (%)", "name": "", "tv_woe_pct": "TV WoE (%)"},
+                    hover_data=["world_rank", "tv_woe_pct"],
+                )
+                fig_cf.add_vline(x=50, line_dash="dash", line_color="#34D399")
+                fig_cf.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(style_fig(fig_cf, height=480), width="stretch")
+
+            st.divider()
+
+            # --- 4. 12-Darter Explosion Ceiling & Match-Timing Efficiency ---
+            section_header(
+                "Faktor 4 & 5 • Explosions-Ceiling & Leg-Timing",
+                "12-Darter Kill-Shot-Anteil & Match-Timing-Effizienz",
+                "Warum konstante 15-Darter gegen Top-5-Spieler nicht reichen – und wer die entscheidenden Legs gewinnt.",
+                """
+                - **Links (12-Darter Ceiling):** Gegen Rang #60 auf dem Floor gewinnt ein konstanter 15-Darter fast jedes Leg. Gegen Littler oder Humphries bei deren Anwurf verliert ein 15-Darter, weil sie selbst in 12–14 Darts checken! Nur wer regelmaessig **<= 12-Darter** einstreut (`legs_12_pct`), kann Top-Spieler auf TV breaken.
+                - **Rechts (Match-Timing & Power-to-Low):**
+                  - **X-Achse (`Power-to-Low Ratio`):** Verhaeltnis `140+-Aufnahmen / <60-Aufnahmen` (`> 1,0` heisst: mehr 140+/180er als Ausreisser unter 60!).
+                  - **Y-Achse (`Match-Timing-Effizienz`):** `Match-Siegquote minus Leg-Siegquote` (`rho = +0,701` Korrelation mit dem Weltranglisten-Preisgeld!). Zeigt, wer enge Spiele 6:5 zieht, statt nur schwache Gegner 6:0 abzuschiessen.
+                """,
+            )
+            c_c12, c_tim = st.columns(2, gap="large")
+            with c_c12:
+                fig_c12 = px.scatter(
+                    df_dna.to_pandas(),
+                    x="legs_15_pct",
+                    y="legs_12_pct",
+                    color="player_archetype",
+                    size="champion_dna_score",
+                    color_discrete_map={
+                        "Elite-Champion": "#60A5FA",
+                        "Stage-Spezialist": "#34D399",
+                        "Tour-Contender": "#64748B",
+                        "Floor-Dominator (TV-Drop)": "#F43F5E",
+                    },
+                    text="name" if show_dna_names else None,
+                    hover_name="name",
+                    title="15-Darter-Basis vs. 12-Darter-Explosionsrate (%)",
+                    labels={
+                        "legs_15_pct": "Gewonnene Legs in <= 15 Darts (%)",
+                        "legs_12_pct": "Gewonnene Legs in <= 12 Darts (%)",
+                    },
+                    hover_data=["ceiling_12_share_of_15_pct", "world_rank"],
+                )
+                if show_dna_names:
+                    fig_c12.update_traces(textposition="top center", textfont={"size": 10, "color": "#E2E8F0"})
+                st.plotly_chart(style_fig(fig_c12, height=460), width="stretch")
+
+            with c_tim:
+                fig_tim = px.scatter(
+                    df_dna.to_pandas(),
+                    x="power_to_low_ratio",
+                    y="match_timing_eff_pp",
+                    color="player_archetype",
+                    size="champion_dna_score",
+                    color_discrete_map={
+                        "Elite-Champion": "#60A5FA",
+                        "Stage-Spezialist": "#34D399",
+                        "Tour-Contender": "#64748B",
+                        "Floor-Dominator (TV-Drop)": "#F43F5E",
+                    },
+                    text="name" if show_dna_names else None,
+                    hover_name="name",
+                    title="Power-to-Low Ratio (140+ / <60) vs. Match-Timing-Effizienz",
+                    labels={
+                        "power_to_low_ratio": "Power-to-Low Ratio (140+ pro <60-Aufnahme)",
+                        "match_timing_eff_pp": "Match-Siegquote minus Leg-Siegquote (pp)",
+                    },
+                    hover_data=["world_rank", "est_winning_avg"],
+                )
+                if show_dna_names:
+                    fig_tim.update_traces(textposition="top center", textfont={"size": 10, "color": "#E2E8F0"})
+                fig_tim.add_vline(x=1.0, line_dash="dash", line_color="#64748B")
+                st.plotly_chart(style_fig(fig_tim, height=460), width="stretch")
+
+            with st.expander("Vollstaendige Datentabelle: Champion-DNA & Nijman-Paradoxon", expanded=False):
+                st.dataframe(df_dna.to_pandas(), width="stretch", hide_index=True)
 
     # =========================================================================
     # TAB 1: MATCH RATING V1
@@ -730,6 +1060,227 @@ def main() -> None:
 
             with st.expander("Datentabelle: Gegner-Effekt (Average & Checkout)", expanded=False):
                 st.dataframe(df_opp.to_pandas(), width="stretch", hide_index=True)
+
+    # =========================================================================
+    # TAB LEVEL-SCALING: EIGENE LEISTUNG JE NACH GEGNER-RANG & GEGNER-AVERAGE
+    # =========================================================================
+    with tab_lvl:
+        section_header(
+            "Stufe 1 & Echte PDC-TV-Daten • Adaptivitaet",
+            "Eigenes Spielniveau nach Gegner-Weltrangliste (Top 8 vs. Rang 17–32)",
+            "Spielt ein Spieler gegen Top-8-Gegner besser ('Big-Game-Elevator') oder baut er gegen die Weltspitze ab ('Frontrunner')?",
+            """
+            **Unterschied zum Tab 'Gegner-Effekt':**
+            Waehrend *Gegner-Effekt* misst, wie sich **der Gegner** gegen Spieler A veraendert, misst *Level-Scaling*,
+            wie sich **die eigene Leistung von Spieler A** (eigener Match-Average & eigene Doppelquote) je nach Qualitaet des Gegners verschiebt:
+            - **`top8_vs_lower_avg_delta` > 0:** Spieler A steigert seinen eigenen Average gegen Top-8-Spieler im Vergleich zu Duellen gegen Rang 17–32.
+            - **`top8_vs_lower_avg_delta` < 0:** Spieler A glaenzt vor allem gegen tiefer platzierte Gegner, verliert gegen Top-8-Druck aber Punkte im eigenen Spiel.
+            """,
+        )
+
+        df_rk_buckets_raw, df_rk_sum_raw = performance_by_opponent_rank(
+            con,
+            tournament_scope=tournament_scope,
+            min_matches_total=max(4, min_matches),
+        )
+        df_rk_sum = filter_displayed_players(
+            df_rk_sum_raw, allowed_s2_players, max_display_rank, selected_players
+        )
+        df_rk_buckets = filter_displayed_players(
+            df_rk_buckets_raw, allowed_s2_players, max_display_rank, selected_players
+        )
+
+        lvl_metric_mode = st.radio(
+            "Eigene Kennzahl nach Gegner-Rangliste:",
+            options=["Eigener 3-Dart-Average", "Eigene Doppelquote (%)"],
+            horizontal=True,
+        )
+
+        if len(df_rk_sum) == 0:
+            st.info("Zu wenige Spiele ueber verschiedene Gegner-Ranglisten-Stufen fuer die aktuellen Filter.")
+        else:
+            c_rk1, c_rk2 = st.columns([1.15, 1.0], gap="large")
+            is_avg_mode = lvl_metric_mode.startswith("Eigener 3-Dart")
+            delta_col = "top8_vs_lower_avg_delta" if is_avg_mode else "top8_vs_lower_dbl_delta_pp"
+            bucket_val_col = "own_avg" if is_avg_mode else "own_dbl_pct"
+
+            with c_rk1:
+                fig_rk_d = px.bar(
+                    df_rk_sum.sort(delta_col, descending=True).head(22).to_pandas(),
+                    x=delta_col,
+                    y="player_name",
+                    orientation="h",
+                    color=delta_col,
+                    color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#60A5FA"]],
+                    color_continuous_midpoint=0.0,
+                    text=delta_col,
+                    title=(
+                        "Eigener Average: Gegen Top 8 minus gegen Rang 17–32 (Punkte)"
+                        if is_avg_mode
+                        else "Eigene Doppelquote: Gegen Top 8 minus gegen Rang 17–32 (pp)"
+                    ),
+                    labels={delta_col: "Delta vs. Top 8", "player_name": ""},
+                    hover_data=[
+                        "world_rank",
+                        "avg_vs_top8",
+                        "avg_vs_rank17_32",
+                        "dbl_vs_top8_pct",
+                        "dbl_vs_rank17_32_pct",
+                        "matches_played",
+                    ],
+                )
+                fig_rk_d.add_vline(x=0, line_dash="dash", line_color="#64748B")
+                fig_rk_d.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(style_fig(fig_rk_d, height=490), width="stretch")
+
+            with c_rk2:
+                if len(df_rk_buckets) > 0:
+                    piv_rk = (
+                        df_rk_buckets.pivot(
+                            on="opp_rank_tier",
+                            index="player_name",
+                            values=bucket_val_col,
+                        )
+                        .to_pandas()
+                        .set_index("player_name")
+                    )
+                    piv_rk = piv_rk.reindex(sorted(piv_rk.columns), axis=1)
+                    fig_rk_hm = px.imshow(
+                        piv_rk,
+                        text_auto=".1f",
+                        color_continuous_scale="Blues",
+                        aspect="auto",
+                        title=f"Heatmap: {lvl_metric_mode} je Gegner-Ranglisten-Stufe",
+                    )
+                    st.plotly_chart(style_fig(fig_rk_hm, height=490), width="stretch")
+
+        st.divider()
+
+        # --- 2. Eigene Performance nach Gegner-Match-Average & Pace-Coupling r ---
+        section_header(
+            "Stufe 1 • Pace-Matching & Mitzieh-Effekt",
+            "Eigenes Niveau nach Tages-Average des Gegners & Pace-Coupling-Korrelation",
+            "Waechst ein Spieler mit einem heissen Gegner (>= 96 Avg) mit – oder spielt er wie ein Metronom unabhaengig vom Gegner?",
+            """
+            **Zwei spannende Konzepte:**
+            1. **Hot- vs. Cold-Opponent-Delta (`hot_vs_cold_avg_delta`):**
+               Eigener Match-Average, wenn der Gegner im selben Spiel heiss laeuft (`>= Hot-Schwelle`), minus eigener Average,
+               wenn der Gegner schwach spielt (`< Cold-Schwelle`).
+            2. **Pace-Coupling-Korrelation `r(Eigener Avg, Gegner Avg)` (Bonus-Idee):**
+               - **`r > +0,20` ('Mitzieher / Pace-Scaler'):** Braucht und nutzt starkes Gegner-Tempo, um selbst ans Limit zu kommen.
+               - **`r ~ 0,00` ('Metronom'):** Wirft seinen Stiefel voellig unabhaengig vom Gegner herunter.
+               - **`r < -0,20` ('Frontrunner'):** Spielt frei auf, wenn der Gegner schwach ist, verkrampft aber bei starkem Gegenwind.
+            """,
+        )
+
+        c_sl1, c_sl2, c_sl3 = st.columns([1.2, 1.2, 1.2])
+        with c_sl1:
+            hot_opp_th = st.slider("Schwelle 'Heisser Gegner' (Avg >=", 93.0, 101.0, 96.0, 0.5)
+        with c_sl2:
+            cold_opp_th = st.slider("Schwelle 'Kalter Gegner' (Avg <", 85.0, 93.0, 90.0, 0.5)
+        with c_sl3:
+            show_pace_names = st.checkbox("Namen im Pace-Coupling-Scatter anzeigen", value=True, key="pace_names")
+
+        df_opp_avg_scale = filter_displayed_players(
+            performance_by_opponent_avg(
+                con,
+                hot_threshold=hot_opp_th,
+                cold_threshold=cold_opp_th,
+                tournament_scope=tournament_scope,
+                max_opp_rank=max_opp_rank,
+                min_matches=max(4, min_matches),
+            ),
+            allowed_s2_players,
+            max_display_rank,
+            selected_players,
+        )
+
+        if len(df_opp_avg_scale) == 0:
+            st.info("Keine ausreichenden Spiele in beiden Gegner-Average-Zonen fuer diese Schwellenwerte.")
+        else:
+            c_pa1, c_pa2 = st.columns(2, gap="large")
+            with c_pa1:
+                fig_hot = px.bar(
+                    df_opp_avg_scale.head(20).to_pandas(),
+                    x="hot_vs_cold_avg_delta",
+                    y="player_name",
+                    orientation="h",
+                    color="hot_vs_cold_avg_delta",
+                    color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#34D399"]],
+                    color_continuous_midpoint=0.0,
+                    text="hot_vs_cold_avg_delta",
+                    title=f"Eigener Avg bei Gegner >= {hot_opp_th:.1f} minus Gegner < {cold_opp_th:.1f}",
+                    labels={"hot_vs_cold_avg_delta": "Eigenes Avg-Delta (Punkte)", "player_name": ""},
+                    hover_data=["avg_vs_hot_opp", "avg_vs_cold_opp", "pace_coupling_corr", "matches_played"],
+                )
+                fig_hot.add_vline(x=0, line_dash="dash", line_color="#64748B")
+                fig_hot.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(style_fig(fig_hot, height=460), width="stretch")
+
+            with c_pa2:
+                fig_corr = px.scatter(
+                    df_opp_avg_scale.to_pandas(),
+                    x="pace_coupling_corr",
+                    y="hot_vs_cold_avg_delta",
+                    size="matches_played",
+                    color="overall_own_avg",
+                    color_continuous_scale="Blues",
+                    text="player_name" if show_pace_names else None,
+                    hover_name="player_name",
+                    title="Pace-Coupling-Matrix: Korrelation r(Eigener Avg, Gegner Avg) vs. Hot-Delta",
+                    labels={
+                        "pace_coupling_corr": "Pace-Coupling Korrelation (r)",
+                        "hot_vs_cold_avg_delta": "Avg-Delta Heisser vs. Kalter Gegner",
+                        "overall_own_avg": "Eigener Avg",
+                    },
+                    hover_data=["world_rank", "avg_vs_hot_opp", "avg_vs_cold_opp"],
+                )
+                if show_pace_names:
+                    fig_corr.update_traces(textposition="top center", textfont={"size": 10.5, "color": "#E2E8F0"})
+                fig_corr.add_vline(x=0, line_dash="dash", line_color="#475569")
+                fig_corr.add_hline(y=0, line_dash="dash", line_color="#475569")
+                st.plotly_chart(style_fig(fig_corr, height=460), width="stretch")
+
+        st.divider()
+
+        # --- 3. Echte PDC-TV-Daten: Wins Over Expected vs Top 8 vs Outside Top 16 ---
+        section_header(
+            "100 % Echte PDC-TV-Daten • 8.841 TV-Matches",
+            "Echte PDC Big-Game-Elevation: Wins Over Expected gegen Top 8 vs. ausserhalb Top 16",
+            "Wer uebertrifft auf echten PDC-TV-Buehnen die Vorab-Erwartung speziell gegen Top-8-Gegner?",
+            """
+            Berechnet direkt aus den **8.841 echten PDC-TV-Spielen** (`open_predictions_backtest`, ab 2023):
+            Vergleicht `Wins Over Expected (%)` gegen **Top-8-Weltranglistenspieler** mit `Wins Over Expected (%)`
+            gegen Spieler ausserhalb der Top 16 (`big_game_elevation_woe_pp`).
+            """,
+        )
+        df_real_woe = real_pdc_woe_by_opponent_rank(con, start_year=2023, min_tv_matches=10)
+        if max_display_rank is not None:
+            df_real_woe = df_real_woe.filter(pl.col("world_rank") <= max_display_rank)
+        if selected_players:
+            df_real_woe = df_real_woe.filter(pl.col("name").is_in(selected_players))
+
+        if len(df_real_woe) > 0:
+            fig_rwoe = px.bar(
+                df_real_woe.head(22).to_pandas(),
+                x="woe_vs_top8_pct",
+                y="name",
+                orientation="h",
+                color="big_game_elevation_woe_pp",
+                color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#60A5FA"]],
+                color_continuous_midpoint=0.0,
+                text="woe_vs_top8_pct",
+                title="Echte PDC-TV-Daten: Wins Over Expected (%) speziell gegen Top-8-Gegner",
+                labels={
+                    "woe_vs_top8_pct": "TV Wins Over Expected vs. Top 8 (%)",
+                    "name": "",
+                    "big_game_elevation_woe_pp": "Elevation vs. Rang 17+",
+                },
+                hover_data=["world_rank", "matches_vs_top8", "win_pct_vs_top8", "woe_vs_outside_top16_pct"],
+            )
+            fig_rwoe.add_vline(x=0, line_dash="dash", line_color="#64748B")
+            fig_rwoe.update_layout(yaxis={"categoryorder": "total ascending"})
+            st.plotly_chart(style_fig(fig_rwoe, height=460), width="stretch")
 
     # =========================================================================
     # TAB 3: DRUCK-SWING & FUNCTIONAL DOUBLE
@@ -957,6 +1508,226 @@ def main() -> None:
 
             with st.expander("Datentabelle: Punish Score", expanded=False):
                 st.dataframe(df_punish.to_pandas(), width="stretch", hide_index=True)
+
+    # =========================================================================
+    # TAB FINISH-UEBERGANG & SETUP-SCHOCK (BEIDE RICHTUNGEN + FLOW-BONUS)
+    # =========================================================================
+    with tab_trans:
+        section_header(
+            "Stufe 2 • Uebergang in den Finishbereich (Transition Telemetry)",
+            "Checkout-Veraenderung nach starkem Uebergang in den Finishbereich",
+            "Beide Richtungen: (1) Meine Checkout-Quote nach starkem Gegner-Setup & (2) Gegner-Checkout-Quote nach meinem starken Setup.",
+            """
+            **Was ist ein 'starker Uebergang in den Finishbereich' (Transition Shot)?**
+            Ein Spieler startet ausserhalb des Zielbereichs (`Restscore > Ziel-Schwelle`) und stellt sich mit einer
+            starken Aufnahme (`>= 100` / `120` / `135` Punkte) in einem Zug direkt auf ein gefährliches Finish (`<= 60` oder `<= 40`).
+
+            **Warum ist das psychologisch anders als normaler Druck?**
+            Eben schien der Gegner bei `180` Rest noch weit weg — ploetzlich wirft er `140` auf `40` Rest!
+            Dieser ploetzliche **Momentum-Schock** wirkt in zwei Richtungen:
+            1. **Meine Shock-Resilienz (links):** Bleibt meine Functional Doppelquote stabil, wenn der Gegner sich gerade stark gestellt hat?
+            2. **Mein Setup-Schock auf den Gegner (rechts):** Wie stark bricht die Checkout-Quote *meines Gegners* ein (`negatives Delta = starker Druck`), wenn *ich* mich direkt vor seinem Wurf stark auf ein Finish stelle?
+            """,
+        )
+
+        c_tr1, c_tr2, c_tr3 = st.columns([1.3, 1.3, 1.1])
+        with c_tr1:
+            trans_min_pts = st.radio(
+                "Mindest-Aufnahme fuer 'guten Uebergang':",
+                options=[100, 120, 135],
+                format_func=lambda x: f">= {x} Punkte",
+                horizontal=True,
+            )
+        with c_tr2:
+            trans_max_leave = st.radio(
+                "Gestellter Finish-Bereich:",
+                options=[60, 40],
+                format_func=lambda x: f"Rest <= {x} (Top-Finish)" if x == 40 else f"Rest <= {x} Punkte",
+                horizontal=True,
+            )
+        with c_tr3:
+            show_trans_names = st.checkbox("Namen im Quadranten anzeigen", value=True, key="tr_names")
+
+        df_my_res = filter_displayed_players(
+            checkout_after_opponent_transition(
+                con,
+                min_transition_points=trans_min_pts,
+                max_leave_score=trans_max_leave,
+                tournament_scope=tournament_scope,
+                max_opp_rank=max_opp_rank,
+                min_shock_visits=max(3, min_matches // 2),
+                min_matches=min_matches,
+            ),
+            allowed_s2_players,
+            max_display_rank,
+            selected_players,
+        )
+        df_opp_shock = filter_displayed_players(
+            opponent_checkout_after_my_transition(
+                con,
+                min_transition_points=trans_min_pts,
+                max_leave_score=trans_max_leave,
+                tournament_scope=tournament_scope,
+                max_opp_rank=max_opp_rank,
+                min_induced_visits=max(3, min_matches // 2),
+                min_matches=min_matches,
+            ),
+            allowed_s2_players,
+            max_display_rank,
+            selected_players,
+        )
+
+        col_tr_l, col_tr_r = st.columns(2, gap="large")
+        with col_tr_l:
+            if len(df_my_res) == 0:
+                st.info("Zu wenige Transition-Events des Gegners bei den aktuellen Filtern.")
+            else:
+                fig_res = px.bar(
+                    df_my_res.head(20).to_pandas(),
+                    x="transition_resilience_delta_pp",
+                    y="player_name",
+                    orientation="h",
+                    color="transition_resilience_delta_pp",
+                    color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#60A5FA"]],
+                    color_continuous_midpoint=0.0,
+                    text="transition_resilience_delta_pp",
+                    title="1) Meine Checkout-Veraenderung nach Gegner-Uebergang (pp)",
+                    labels={"transition_resilience_delta_pp": "Mein Functional-Double-Delta (pp)", "player_name": ""},
+                    hover_data=[
+                        "func_dbl_after_opp_transition_pct",
+                        "func_dbl_baseline_pct",
+                        "shock_double_visits",
+                    ],
+                )
+                fig_res.add_vline(x=0, line_dash="dash", line_color="#64748B")
+                fig_res.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(style_fig(fig_res, height=480), width="stretch")
+
+        with col_tr_r:
+            if len(df_opp_shock) == 0:
+                st.info("Zu wenige eigene Transition-Events vor Gegner-Doppeln bei aktuellen Filtern.")
+            else:
+                fig_shk = px.bar(
+                    df_opp_shock.head(20).to_pandas(),
+                    x="opp_checkout_delta_pp",
+                    y="player_name",
+                    orientation="h",
+                    color="opp_checkout_delta_pp",
+                    color_continuous_scale=[[0, "#34D399"], [0.5, "#334155"], [1, "#F43F5E"]],
+                    color_continuous_midpoint=0.0,
+                    text="opp_checkout_delta_pp",
+                    title="2) Gegner-Checkout-Veraenderung nach MEINEM Uebergang (pp)",
+                    labels={"opp_checkout_delta_pp": "Gegner Functional-Double-Delta (pp)", "player_name": ""},
+                    hover_data=[
+                        "opp_func_dbl_after_my_transition_pct",
+                        "opp_func_dbl_normal_pct",
+                        "induced_pressure_visits",
+                    ],
+                )
+                fig_shk.add_vline(x=0, line_dash="dash", line_color="#64748B")
+                fig_shk.update_layout(yaxis={"categoryorder": "total descending"})
+                st.plotly_chart(style_fig(fig_shk, height=480), width="stretch")
+
+        # Kombi-Quadrant aus beiden Richtungen
+        if len(df_my_res) > 0 and len(df_opp_shock) > 0:
+            df_tr_comb = df_my_res.join(
+                df_opp_shock.select(
+                    ["player_id", "opp_checkout_delta_pp", "opp_func_dbl_after_my_transition_pct"]
+                ),
+                on="player_id",
+                how="inner",
+            ).with_columns((-pl.col("opp_checkout_delta_pp")).round(2).alias("setup_intimidation_effect_pp"))
+
+            if len(df_tr_comb) > 0:
+                fig_tr_q = px.scatter(
+                    df_tr_comb.to_pandas(),
+                    x="transition_resilience_delta_pp",
+                    y="setup_intimidation_effect_pp",
+                    size="shock_double_visits",
+                    color="func_dbl_after_opp_transition_pct",
+                    color_continuous_scale="Blues",
+                    text="player_name" if show_trans_names else None,
+                    hover_name="player_name",
+                    title="Transition-Dominanz-Quadrant: Eigene Schock-Resilienz (X) vs. Ausgeloester Gegner-Einbruch (Y)",
+                    labels={
+                        "transition_resilience_delta_pp": "Meine Resilienz nach Gegner-Setup (pp)",
+                        "setup_intimidation_effect_pp": "Gegner-Checkout-Verlust nach meinem Setup (+pp = Gegner bricht ein)",
+                        "func_dbl_after_opp_transition_pct": "Meine Quote (%)",
+                    },
+                    hover_data=["world_rank", "opp_checkout_delta_pp"],
+                )
+                if show_trans_names:
+                    fig_tr_q.update_traces(textposition="top center", textfont={"size": 10.5, "color": "#E2E8F0"})
+                fig_tr_q.add_vline(x=0, line_dash="dash", line_color="#475569")
+                fig_tr_q.add_hline(y=0, line_dash="dash", line_color="#475569")
+                st.plotly_chart(style_fig(fig_tr_q, height=450), width="stretch")
+
+        st.divider()
+
+        # --- Bonus aus der Transition-Idee: Eigener Flow-Checkout & Setup-Architekt ---
+        section_header(
+            "Stufe 2 • Weiterentwickelte Transition-Stats (Bonus)",
+            "Eigener 'Flow-Checkout-Boost' & Transition-Architekt-Quote (171–240 -> 1-Dart-Doppel)",
+            "Links: Nehme ich den Rhythmus meines eigenen starken Setups ins naechste Checkout mit? Rechts: Wer stellt sich am saubersten Tops/D16?",
+            """
+            **Zwei direkte Weiterentwicklungen deiner Uebergangs-Idee:**
+            1. **Eigener Flow-Checkout-Boost (`flow_boost_delta_pp`):**
+               Vergleicht meine Functional Doppelquote in der Aufnahme *nachdem ich mir das Finish selbst mit einer starken `100+`-Transition gestellt habe*
+               mit meiner Doppelquote, wenn ich mich nur langsam/holprig in den Finishbereich geschleppt habe.
+            2. **Transition-Architekt-Quote (`prime_leave_architect_pct`):**
+               In wie viel Prozent aller Aufnahmen aus der hohen Setup-Zone (`171–240` Rest) landet der Spieler in einem einzigen Besuch
+               direkt auf einem **sauberen 1-Dart-Doppel (`<= 40` gerade oder `50`)**?
+            """,
+        )
+        df_flow = filter_displayed_players(
+            own_flow_checkout_and_setup_architect(
+                con,
+                min_transition_points=trans_min_pts,
+                max_leave_score=trans_max_leave,
+                tournament_scope=tournament_scope,
+                max_opp_rank=max_opp_rank,
+                min_flow_visits=max(3, min_matches // 2),
+                min_matches=min_matches,
+            ),
+            allowed_s2_players,
+            max_display_rank,
+            selected_players,
+        )
+        if len(df_flow) > 0:
+            c_fl1, c_fl2 = st.columns(2, gap="large")
+            with c_fl1:
+                fig_fl = px.bar(
+                    df_flow.sort("flow_boost_delta_pp", descending=True).head(20).to_pandas(),
+                    x="flow_boost_delta_pp",
+                    y="player_name",
+                    orientation="h",
+                    color="flow_boost_delta_pp",
+                    color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#60A5FA"]],
+                    color_continuous_midpoint=0.0,
+                    text="flow_boost_delta_pp",
+                    title="Eigener Flow-Checkout-Boost nach eigenem starken Setup (pp)",
+                    labels={"flow_boost_delta_pp": "Flow-Boost Delta (pp)", "player_name": ""},
+                    hover_data=["flow_func_dbl_pct", "non_flow_func_dbl_pct", "flow_double_visits"],
+                )
+                fig_fl.add_vline(x=0, line_dash="dash", line_color="#64748B")
+                fig_fl.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(style_fig(fig_fl, height=450), width="stretch")
+
+            with c_fl2:
+                fig_arch = px.bar(
+                    df_flow.sort("prime_leave_architect_pct", descending=True).head(20).to_pandas(),
+                    x="prime_leave_architect_pct",
+                    y="player_name",
+                    orientation="h",
+                    color="prime_leave_architect_pct",
+                    color_continuous_scale="Blues",
+                    text="prime_leave_architect_pct",
+                    title="Transition-Architekt: Direkt auf 1-Dart-Doppel aus 171–240 (%)",
+                    labels={"prime_leave_architect_pct": "1-Dart-Leave-Quote (%)", "player_name": ""},
+                    hover_data=["setup_zone_visits", "world_rank"],
+                )
+                fig_arch.update_layout(yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(style_fig(fig_arch, height=450), width="stretch")
 
     # =========================================================================
     # TAB 5: REAKTION AUF STARKE & SCHWACHE GEGNER-AUFNAHMEN + TILT-INDEX
