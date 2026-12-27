@@ -15,6 +15,7 @@ from darts_stats.db import query_pl
 from darts_stats.metrics.match_rating import player_match_rating_v1
 from darts_stats.ui.context import DashboardContext
 from darts_stats.ui.theme import inject_cockpit_theme, render_fullscreen_button
+from darts_stats.ui.views.global_stats import render_global_stats
 from darts_stats.ui.views.match_ranking import render_match_ranking
 from darts_stats.ui.views.opponent_pressure import render_opponent_pressure
 from darts_stats.ui.views.overview import render_overview
@@ -31,6 +32,7 @@ st.set_page_config(
 WORKSPACES = [
     "Uebersicht",
     "WM 2027",
+    "Gesamtstats",
     "Match-Ranking",
     "Spieler-DNA",
     "Gegner & Druck",
@@ -112,7 +114,7 @@ def main() -> None:
     # -------------------------------------------------------------------------
     # TOP COMMAND BAR (BRAND + EBENE-1-NAVIGATION + FILTER-POPOVER + VOLLBILD)
     # -------------------------------------------------------------------------
-    c_brand, c_nav, c_flt, c_fs = st.columns([1.45, 4.45, 0.88, 0.82], vertical_alignment="center")
+    c_brand, c_nav, c_flt, c_fs = st.columns([1.32, 4.92, 0.78, 0.78], vertical_alignment="center")
 
     with c_brand:
         st.markdown(
@@ -263,6 +265,8 @@ def main() -> None:
         render_overview(ctx)
     elif active_workspace == "WM 2027":
         render_wm_2027(ctx)
+    elif active_workspace == "Gesamtstats":
+        render_global_stats(ctx)
     elif active_workspace == "Match-Ranking":
         render_match_ranking(ctx)
     elif active_workspace == "Spieler-DNA":

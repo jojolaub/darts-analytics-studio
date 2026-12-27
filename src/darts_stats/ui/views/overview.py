@@ -305,6 +305,12 @@ def render_overview(ctx: DashboardContext) -> None:
                 f"{len(df_wm_matches)} echte Spiele, {len(df_wm_sess)} Sessions, Satzmodus-Kurve & Live-Feed.",
             ),
             (
+                "Gesamtstats",
+                "#F59E0B",
+                "Tour-Gesamtstats (Doppel & Checkouts)",
+                "Beste Doppelfelder, Checkouts (>100 / >160), Turnier-Serien & Leg-Laengen.",
+            ),
+            (
                 "Match-Ranking",
                 "#38BDF8",
                 "Match-Ranking (MEQS 0–100)",
