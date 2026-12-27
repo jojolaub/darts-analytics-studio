@@ -1,0 +1,3727 @@
+{
+  "tournament": "2027 PDC World Darts Championship",
+  "source": "https://www.dartn.de/Dart-WM",
+  "last_updated": "2026-12-27T16:52:55",
+  "live_match": {
+    "match_id": "LIVE-WM27-2026-12-27-AFT-CAL-ROB",
+    "session_id": "WM27-2026-12-27-AFT",
+    "session_label": "27.12.2026 – Nachmittag (3. Runde)",
+    "round": "3. Runde",
+    "stage_order": 3,
+    "best_of_sets": 7,
+    "player1_name": "Callan Rydz",
+    "player1_rank": 50,
+    "player2_name": "Rob Cross",
+    "player2_rank": 50,
+    "player1_avg": 95.0,
+    "player2_avg": 94.0,
+    "p1_score_now": 501,
+    "p2_score_now": 501,
+    "is_live": true,
+    "total_180s": 0,
+    "ton_plus_checkouts": 0,
+    "clutch_ton_checkouts": 0,
+    "nine_darters": 0,
+    "dual_double_leg_pct": 45.0,
+    "third_dart_checkout_pct": 28.0,
+    "both_had_match_darts": false,
+    "active_match_darts": false,
+    "last_3_legs_avg": 95.0,
+    "legs": []
+  },
+  "sessions": [
+    {
+      "session_id": "WM27-2026-12-11-EVE",
+      "date": "2026-12-11",
+      "session_name": "11.12.2026 – Abend (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-11-EVE-M1",
+          "player1": "Joe Cullen",
+          "player1_seed": 32,
+          "player2": "Tommy Morris",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-11-EVE-M2",
+          "player1": "Max Hopp",
+          "player1_seed": null,
+          "player2": "Greg Ritchie",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 19,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-11-EVE-M3",
+          "player1": "Luke Littler",
+          "player1_seed": 1,
+          "player2": "Christian Kist",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 12,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-11-EVE-M4",
+          "player1": "Jeffrey de Graaf",
+          "player1_seed": null,
+          "player2": "David Fidler",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 13,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-12-AFT",
+      "date": "2026-12-12",
+      "session_name": "12.12.2026 – Nachmittag (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-12-AFT-M1",
+          "player1": "Scott Williams",
+          "player1_seed": null,
+          "player2": "Jeffrey de Zwaan",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 12,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-12-AFT-M2",
+          "player1": "Cameron Menzies",
+          "player1_seed": 25,
+          "player2": "Jack Drayton",
+          "player2_seed": null,
+          "sets_p1": 0,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "total_legs": 13,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-12-AFT-M3",
+          "player1": "Callan Rydz",
+          "player1_seed": null,
+          "player2": "Kaya Baysal",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 14,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-12-AFT-M4",
+          "player1": "Wessel Nijman",
+          "player1_seed": 11,
+          "player2": "Jamai van den Herik",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 19,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-12-EVE",
+      "date": "2026-12-12",
+      "session_name": "12.12.2026 – Abend (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-12-EVE-M1",
+          "player1": "Maik Kuivenhoven",
+          "player1_seed": null,
+          "player2": "Adam Sevada",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "total_legs": 23,
+          "set_deciders": 3,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-12-EVE-M2",
+          "player1": "Niels Zonneveld",
+          "player1_seed": 26,
+          "player2": "Gary Mawson",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 12,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-12-EVE-M3",
+          "player1": "James Wade",
+          "player1_seed": 8,
+          "player2": "Beau Greaves",
+          "player2_seed": null,
+          "sets_p1": 0,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              1,
+              3
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "total_legs": 12,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-12-EVE-M4",
+          "player1": "Gabriel Clemens",
+          "player1_seed": null,
+          "player2": "Mal Cuming",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              5,
+              3
+            ]
+          ],
+          "total_legs": 21,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": true,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-13-AFT",
+      "date": "2026-12-13",
+      "session_name": "13.12.2026 – Nachmittag (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-13-AFT-M1",
+          "player1": "Ian White",
+          "player1_seed": null,
+          "player2": "Kam Weng Cheng",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 12,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-13-AFT-M2",
+          "player1": "Connor Scutt",
+          "player1_seed": null,
+          "player2": "Carl Wilson",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 13,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-13-AFT-M3",
+          "player1": "Andrew Gilding",
+          "player1_seed": 28,
+          "player2": "Lok Yin Lee",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 13,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-13-AFT-M4",
+          "player1": "Chris Dobey",
+          "player1_seed": 16,
+          "player2": "Cor Dekker",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              2,
+              4
+            ]
+          ],
+          "total_legs": 21,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": true,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-13-EVE",
+      "date": "2026-12-13",
+      "session_name": "13.12.2026 – Abend (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-13-EVE-M1",
+          "player1": "Madars Razma",
+          "player1_seed": null,
+          "player2": "Paolo Nebrida",
+          "player2_seed": null,
+          "sets_p1": 1,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "total_legs": 17,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-13-EVE-M2",
+          "player1": "Lukas Wenig",
+          "player1_seed": null,
+          "player2": "Vicky Pruim",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 10,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-13-EVE-M3",
+          "player1": "Gian van Veen",
+          "player1_seed": 2,
+          "player2": "Fred Krueger",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 9,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-13-EVE-M4",
+          "player1": "Gary Anderson",
+          "player1_seed": 18,
+          "player2": "Jurjen van der Velde",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 9,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-14-EVE",
+      "date": "2026-12-14",
+      "session_name": "14.12.2026 – Abend (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-14-EVE-M1",
+          "player1": "Kim Huybrechts",
+          "player1_seed": null,
+          "player2": "Haruki Muramatsu",
+          "player2_seed": null,
+          "sets_p1": 0,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "total_legs": 12,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-14-EVE-M2",
+          "player1": "Rob Cross",
+          "player1_seed": 24,
+          "player2": "Derek Coulson",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 14,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-14-EVE-M3",
+          "player1": "Ross Smith",
+          "player1_seed": 7,
+          "player2": "Rusty-Jake Rodriguez",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 16,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-14-EVE-M4",
+          "player1": "Michael Smith",
+          "player1_seed": null,
+          "player2": "Brody Klinge",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 10,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-15-AFT",
+      "date": "2026-12-15",
+      "session_name": "15.12.2026 – Nachmittag (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-15-AFT-M1",
+          "player1": "Justin Hood",
+          "player1_seed": null,
+          "player2": "Daniel Larsson",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 14,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-15-AFT-M2",
+          "player1": "Daryl Gurney",
+          "player1_seed": 31,
+          "player2": "Andras Borbely",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 11,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-15-AFT-M3",
+          "player1": "Alan Soutar",
+          "player1_seed": null,
+          "player2": "Alexander Merkx",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 3,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-15-AFT-M4",
+          "player1": "Ryan Searle",
+          "player1_seed": 14,
+          "player2": "Tom Sykes",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              6,
+              5
+            ]
+          ],
+          "total_legs": 25,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": true,
+          "is_sudden_death": true
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-15-EVE",
+      "date": "2026-12-15",
+      "session_name": "15.12.2026 – Abend (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-15-EVE-M1",
+          "player1": "Cristo Reyes",
+          "player1_seed": null,
+          "player2": "Archie Self",
+          "player2_seed": null,
+          "sets_p1": 1,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "total_legs": 17,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-15-EVE-M2",
+          "player1": "James Hurrell",
+          "player1_seed": null,
+          "player2": "Charlie Manby",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              5,
+              6
+            ]
+          ],
+          "total_legs": 26,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": true,
+          "is_sudden_death": true
+        },
+        {
+          "match_id": "WM27-2026-12-15-EVE-M3",
+          "player1": "Jonny Clayton",
+          "player1_seed": 5,
+          "player2": "Joe Hunt",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "total_legs": 21,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-15-EVE-M4",
+          "player1": "Damon Heta",
+          "player1_seed": 22,
+          "player2": "Anton Östlund",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              4,
+              2
+            ]
+          ],
+          "total_legs": 20,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": true,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-16-AFT",
+      "date": "2026-12-16",
+      "session_name": "16.12.2026 – Nachmittag (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-16-AFT-M1",
+          "player1": "Sebastian Bialecki",
+          "player1_seed": null,
+          "player2": "Christian Perez",
+          "player2_seed": null,
+          "sets_p1": 1,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-16-AFT-M2",
+          "player1": "Rob Owen",
+          "player1_seed": null,
+          "player2": "David Cameron",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 11,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-16-AFT-M3",
+          "player1": "Kevin Doets",
+          "player1_seed": 17,
+          "player2": "Dawid Herberg",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 12,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-16-AFT-M4",
+          "player1": "Josh Rock",
+          "player1_seed": 13,
+          "player2": "Adam Gawlas",
+          "player2_seed": null,
+          "sets_p1": 1,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-16-EVE",
+      "date": "2026-12-16",
+      "session_name": "16.12.2026 – Abend (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-16-EVE-M1",
+          "player1": "Karel Sedlacek",
+          "player1_seed": null,
+          "player2": "David Munyua",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 11,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-16-EVE-M2",
+          "player1": "Raymond van Barneveld",
+          "player1_seed": null,
+          "player2": "Gemma Hayter",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 14,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-16-EVE-M3",
+          "player1": "Luke Humphries",
+          "player1_seed": 4,
+          "player2": "Owen Bates",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 11,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-16-EVE-M4",
+          "player1": "Niko Springer",
+          "player1_seed": 30,
+          "player2": "Tom Bissell",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              5,
+              3
+            ]
+          ],
+          "total_legs": 23,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": true,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-17-AFT",
+      "date": "2026-12-17",
+      "session_name": "17.12.2026 – Nachmittag (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-17-AFT-M1",
+          "player1": "Mensur Suljovic",
+          "player1_seed": null,
+          "player2": "Stef Kosters",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 10,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-17-AFT-M2",
+          "player1": "Ritchie Edhouse",
+          "player1_seed": null,
+          "player2": "Darius Labanauskas",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-17-AFT-M3",
+          "player1": "Dirk van Duijvenbode",
+          "player1_seed": 23,
+          "player2": "Rudie van Staden",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 17,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-17-AFT-M4",
+          "player1": "Stephen Bunting",
+          "player1_seed": 10,
+          "player2": "Motomu Sakai",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 13,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-17-EVE",
+      "date": "2026-12-17",
+      "session_name": "17.12.2026 – Abend (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-17-EVE-M1",
+          "player1": "Bradley Brooks",
+          "player1_seed": null,
+          "player2": "Paul Krohne",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 20,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-17-EVE-M2",
+          "player1": "Jermaine Wattimena",
+          "player1_seed": 20,
+          "player2": "Jesus Salate",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 13,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-17-EVE-M3",
+          "player1": "Gerwyn Price",
+          "player1_seed": 3,
+          "player2": "Raymond Smith",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "total_legs": 22,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-17-EVE-M4",
+          "player1": "Ricky Evans",
+          "player1_seed": null,
+          "player2": "Darryl Pilgrim",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 13,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-18-AFT",
+      "date": "2026-12-18",
+      "session_name": "18.12.2026 – Nachmittag (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-18-AFT-M1",
+          "player1": "Brendan Dolan",
+          "player1_seed": null,
+          "player2": "Ryuta Arihara",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              5,
+              6
+            ]
+          ],
+          "total_legs": 28,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": true,
+          "is_sudden_death": true
+        },
+        {
+          "match_id": "WM27-2026-12-18-AFT-M2",
+          "player1": "Ryan Joyce",
+          "player1_seed": 27,
+          "player2": "Leon Weber",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 20,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-18-AFT-M3",
+          "player1": "Peter Wright",
+          "player1_seed": null,
+          "player2": "Henry Coates",
+          "player2_seed": null,
+          "sets_p1": 1,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              1,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-18-AFT-M4",
+          "player1": "Martin Schindler",
+          "player1_seed": 12,
+          "player2": "Mario Vandenbogaerde",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 16,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-18-EVE",
+      "date": "2026-12-18",
+      "session_name": "18.12.2026 – Abend (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-18-EVE-M1",
+          "player1": "Mickey Mansell",
+          "player1_seed": null,
+          "player2": "Cam Crabtree",
+          "player2_seed": null,
+          "sets_p1": 0,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "total_legs": 14,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-18-EVE-M2",
+          "player1": "Keane Barry",
+          "player1_seed": null,
+          "player2": "Fallon Sherrock",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-18-EVE-M3",
+          "player1": "Michael van Gerwen",
+          "player1_seed": 6,
+          "player2": "José Marques",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 13,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-18-EVE-M4",
+          "player1": "William O’Connor",
+          "player1_seed": 29,
+          "player2": "Lihao Wen",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 13,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-19-AFT",
+      "date": "2026-12-19",
+      "session_name": "19.12.2026 – Nachmittag (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-19-AFT-M1",
+          "player1": "Richard Veenstra",
+          "player1_seed": null,
+          "player2": "Man Lok Leung",
+          "player2_seed": null,
+          "sets_p1": 0,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "total_legs": 12,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-19-AFT-M2",
+          "player1": "Dave Chisnall",
+          "player1_seed": null,
+          "player2": "Lisa Ashton",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 11,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-19-AFT-M3",
+          "player1": "Krzysztof Ratajski",
+          "player1_seed": 21,
+          "player2": "Jim Long",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 13,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-19-AFT-M4",
+          "player1": "Danny Noppert",
+          "player1_seed": 15,
+          "player2": "Brayden Hall",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 20,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-19-EVE",
+      "date": "2026-12-19",
+      "session_name": "19.12.2026 – Abend (1. Runde)",
+      "round": "1. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-19-EVE-M1",
+          "player1": "Mike De Decker",
+          "player1_seed": null,
+          "player2": "Nitin Kumar",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "total_legs": 20,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-19-EVE-M2",
+          "player1": "Ricardo Pietreczko",
+          "player1_seed": null,
+          "player2": "Daniel Klose",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 14,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-19-EVE-M3",
+          "player1": "Nathan Aspinall",
+          "player1_seed": 9,
+          "player2": "Jimmy van Schie",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 17,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-19-EVE-M4",
+          "player1": "Luke Woodhouse",
+          "player1_seed": 19,
+          "player2": "Ben Robb",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 1,
+          "round": "1. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 19,
+          "set_deciders": 3,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-20-AFT",
+      "date": "2026-12-20",
+      "session_name": "20.12.2026 – Nachmittag (2. Runde)",
+      "round": "2. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-20-AFT-M1",
+          "player1": "Cor Dekker",
+          "player1_seed": null,
+          "player2": "Ian White",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 17,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-20-AFT-M2",
+          "player1": "Andrew Gilding",
+          "player1_seed": null,
+          "player2": "Haruki Muramatsu",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 16,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-20-AFT-M3",
+          "player1": "Jack Drayton",
+          "player1_seed": null,
+          "player2": "Jeffrey de Graaf",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 19,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-20-AFT-M4",
+          "player1": "Joe Cullen",
+          "player1_seed": null,
+          "player2": "Scott Williams",
+          "player2_seed": null,
+          "sets_p1": 0,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              1,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "total_legs": 13,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-20-EVE",
+      "date": "2026-12-20",
+      "session_name": "20.12.2026 – Abend (2. Runde)",
+      "round": "2. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-20-EVE-M1",
+          "player1": "Kevin Doets",
+          "player1_seed": null,
+          "player2": "Connor Scutt",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 18,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-20-EVE-M2",
+          "player1": "Beau Greaves",
+          "player1_seed": null,
+          "player2": "Gabriel Clemens",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 18,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-20-EVE-M3",
+          "player1": "Luke Littler",
+          "player1_seed": null,
+          "player2": "Adam Sevada",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 11,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-20-EVE-M4",
+          "player1": "Jermaine Wattimena",
+          "player1_seed": null,
+          "player2": "Ricky Evans",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 3,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-21-AFT",
+      "date": "2026-12-21",
+      "session_name": "21.12.2026 – Nachmittag (2. Runde)",
+      "round": "2. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-21-AFT-M1",
+          "player1": "William O’Connor",
+          "player1_seed": null,
+          "player2": "Ritchie Edhouse",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "total_legs": 21,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-21-AFT-M2",
+          "player1": "Krzysztof Ratajski",
+          "player1_seed": null,
+          "player2": "Christian Perez",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 17,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-21-AFT-M3",
+          "player1": "Adam Gawlas",
+          "player1_seed": null,
+          "player2": "Charlie Manby",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 16,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-21-AFT-M4",
+          "player1": "Rob Cross",
+          "player1_seed": null,
+          "player2": "Ricardo Pietreczko",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 14,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-21-EVE",
+      "date": "2026-12-21",
+      "session_name": "21.12.2026 – Abend (2. Runde)",
+      "round": "2. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-21-EVE-M1",
+          "player1": "Martin Schindler",
+          "player1_seed": null,
+          "player2": "Karel Sedlacek",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 14,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-21-EVE-M2",
+          "player1": "Joe Hunt",
+          "player1_seed": null,
+          "player2": "Archie Self",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              2,
+              4
+            ]
+          ],
+          "total_legs": 22,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": true,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-21-EVE-M3",
+          "player1": "Luke Humphries",
+          "player1_seed": null,
+          "player2": "Bradley Brooks",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 11,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-21-EVE-M4",
+          "player1": "Nathan Aspinall",
+          "player1_seed": null,
+          "player2": "Callan Rydz",
+          "player2_seed": null,
+          "sets_p1": 1,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              1,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "total_legs": 17,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-22-AFT",
+      "date": "2026-12-22",
+      "session_name": "22.12.2026 – Nachmittag (2. Runde)",
+      "round": "2. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-22-AFT-M1",
+          "player1": "Daryl Gurney",
+          "player1_seed": null,
+          "player2": "Mensur Suljovic",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              0,
+              3
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 20,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-22-AFT-M2",
+          "player1": "Niels Zonneveld",
+          "player1_seed": null,
+          "player2": "Paolo Nebrida",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 2,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 21,
+          "set_deciders": 3,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-22-AFT-M3",
+          "player1": "Danny Noppert",
+          "player1_seed": null,
+          "player2": "Justin Hood",
+          "player2_seed": null,
+          "sets_p1": 1,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "total_legs": 19,
+          "set_deciders": 3,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-22-AFT-M4",
+          "player1": "Stephen Bunting",
+          "player1_seed": null,
+          "player2": "Lukas Wenig",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 10,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-22-EVE",
+      "date": "2026-12-22",
+      "session_name": "22.12.2026 – Abend (2. Runde)",
+      "round": "2. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-22-EVE-M1",
+          "player1": "Dirk van Duijvenbode",
+          "player1_seed": null,
+          "player2": "Raymond van Barneveld",
+          "player2_seed": null,
+          "sets_p1": 1,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "total_legs": 16,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-22-EVE-M2",
+          "player1": "Gary Anderson",
+          "player1_seed": null,
+          "player2": "Michael Smith",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 10,
+          "set_deciders": 0,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-22-EVE-M3",
+          "player1": "Gian van Veen",
+          "player1_seed": null,
+          "player2": "Henry Coates",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 3,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-22-EVE-M4",
+          "player1": "Ross Smith",
+          "player1_seed": null,
+          "player2": "Rob Owen",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "total_legs": 17,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-23-AFT",
+      "date": "2026-12-23",
+      "session_name": "23.12.2026 – Nachmittag (2. Runde)",
+      "round": "2. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-23-AFT-M1",
+          "player1": "Niko Springer",
+          "player1_seed": null,
+          "player2": "Ryuta Arihara",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-23-AFT-M2",
+          "player1": "Ryan Joyce",
+          "player1_seed": null,
+          "player2": "Nitin Kumar",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 0,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 12,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-23-AFT-M3",
+          "player1": "Raymond Smith",
+          "player1_seed": null,
+          "player2": "Alan Soutar",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "total_legs": 23,
+          "set_deciders": 4,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-23-AFT-M4",
+          "player1": "Luke Woodhouse",
+          "player1_seed": null,
+          "player2": "Man Lok Leung",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              2,
+              4
+            ]
+          ],
+          "total_legs": 21,
+          "set_deciders": 2,
+          "deciding_set_tiebreak": true,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-23-EVE",
+      "date": "2026-12-23",
+      "session_name": "23.12.2026 – Abend (2. Runde)",
+      "round": "2. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-23-EVE-M1",
+          "player1": "Wessel Nijman",
+          "player1_seed": null,
+          "player2": "Max Hopp",
+          "player2_seed": null,
+          "sets_p1": 0,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              0,
+              3
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "total_legs": 12,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-23-EVE-M2",
+          "player1": "Ryan Searle",
+          "player1_seed": null,
+          "player2": "Cam Crabtree",
+          "player2_seed": null,
+          "sets_p1": 1,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-23-EVE-M3",
+          "player1": "Michael van Gerwen",
+          "player1_seed": null,
+          "player2": "Keane Barry",
+          "player2_seed": null,
+          "sets_p1": 3,
+          "sets_p2": 1,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-23-EVE-M4",
+          "player1": "Damon Heta",
+          "player1_seed": null,
+          "player2": "Dave Chisnall",
+          "player2_seed": null,
+          "sets_p1": 1,
+          "sets_p2": 3,
+          "best_of_sets": 5,
+          "stage_order": 2,
+          "round": "2. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "total_legs": 15,
+          "set_deciders": 1,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": []
+    },
+    {
+      "session_id": "WM27-2026-12-27-AFT",
+      "date": "2026-12-27",
+      "session_name": "27.12.2026 – Nachmittag (3. Runde)",
+      "round": "3. Runde",
+      "matches": [
+        {
+          "match_id": "WM27-2026-12-27-AFT-M1",
+          "player1": "Adam Gawlas",
+          "player1_seed": null,
+          "player2": "Jermaine Wattimena",
+          "player2_seed": null,
+          "sets_p1": 2,
+          "sets_p2": 4,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "set_leg_scores": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "total_legs": 25,
+          "set_deciders": 3,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        },
+        {
+          "match_id": "WM27-2026-12-27-AFT-M2",
+          "player1": "Cor Dekker",
+          "player1_seed": null,
+          "player2": "Kevin Doets",
+          "player2_seed": null,
+          "sets_p1": 4,
+          "sets_p2": 1,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "set_leg_scores": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "total_legs": 22,
+          "set_deciders": 3,
+          "deciding_set_tiebreak": false,
+          "is_sudden_death": false
+        }
+      ],
+      "upcoming": [
+        {
+          "player1": "Callan Rydz",
+          "player1_seed": null,
+          "player2": "Rob Cross",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-27-AFT",
+          "session_name": "27.12.2026 – Nachmittag (3. Runde)"
+        }
+      ]
+    },
+    {
+      "session_id": "WM27-2026-12-27-EVE",
+      "date": "2026-12-27",
+      "session_name": "27.12.2026 – Abend (3. Runde)",
+      "round": "3. Runde",
+      "matches": [],
+      "upcoming": [
+        {
+          "player1": "Martin Schindler",
+          "player1_seed": null,
+          "player2": "Krzysztof Ratajski",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-27-EVE",
+          "session_name": "27.12.2026 – Abend (3. Runde)"
+        },
+        {
+          "player1": "Beau Greaves",
+          "player1_seed": null,
+          "player2": "Jack Drayton",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-27-EVE",
+          "session_name": "27.12.2026 – Abend (3. Runde)"
+        },
+        {
+          "player1": "Luke Littler",
+          "player1_seed": null,
+          "player2": "Scott Williams",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-27-EVE",
+          "session_name": "27.12.2026 – Abend (3. Runde)"
+        }
+      ]
+    },
+    {
+      "session_id": "WM27-2026-12-28-AFT",
+      "date": "2026-12-28",
+      "session_name": "28.12.2026 – Nachmittag (3. Runde)",
+      "round": "3. Runde",
+      "matches": [],
+      "upcoming": [
+        {
+          "player1": "Alan Soutar",
+          "player1_seed": null,
+          "player2": "Niko Springer",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-28-AFT",
+          "session_name": "28.12.2026 – Nachmittag (3. Runde)"
+        },
+        {
+          "player1": "Archie Self",
+          "player1_seed": null,
+          "player2": "Andrew Gilding",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-28-AFT",
+          "session_name": "28.12.2026 – Nachmittag (3. Runde)"
+        },
+        {
+          "player1": "Justin Hood",
+          "player1_seed": null,
+          "player2": "Gary Anderson",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-28-AFT",
+          "session_name": "28.12.2026 – Nachmittag (3. Runde)"
+        }
+      ]
+    },
+    {
+      "session_id": "WM27-2026-12-28-EVE",
+      "date": "2026-12-28",
+      "session_name": "28.12.2026 – Abend (3. Runde)",
+      "round": "3. Runde",
+      "matches": [],
+      "upcoming": [
+        {
+          "player1": "Ross Smith",
+          "player1_seed": null,
+          "player2": "Niels Zonneveld",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-28-EVE",
+          "session_name": "28.12.2026 – Abend (3. Runde)"
+        },
+        {
+          "player1": "Luke Humphries",
+          "player1_seed": null,
+          "player2": "Ritchie Edhouse",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-28-EVE",
+          "session_name": "28.12.2026 – Abend (3. Runde)"
+        },
+        {
+          "player1": "Gian van Veen",
+          "player1_seed": null,
+          "player2": "Daryl Gurney",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-28-EVE",
+          "session_name": "28.12.2026 – Abend (3. Runde)"
+        }
+      ]
+    },
+    {
+      "session_id": "WM27-2026-12-29-AFT",
+      "date": "2026-12-29",
+      "session_name": "29.12.2026 – Nachmittag (3. Runde)",
+      "round": "3. Runde",
+      "matches": [],
+      "upcoming": [
+        {
+          "player1": "Cam Crabtree",
+          "player1_seed": null,
+          "player2": "Man Lok Leung",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-29-AFT",
+          "session_name": "29.12.2026 – Nachmittag (3. Runde)"
+        },
+        {
+          "player1": "Max Hopp",
+          "player1_seed": null,
+          "player2": "Dave Chisnall",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-29-AFT",
+          "session_name": "29.12.2026 – Nachmittag (3. Runde)"
+        },
+        {
+          "player1": "Stephen Bunting",
+          "player1_seed": null,
+          "player2": "Raymond van Barneveld",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-29-AFT",
+          "session_name": "29.12.2026 – Nachmittag (3. Runde)"
+        }
+      ]
+    },
+    {
+      "session_id": "WM27-2026-12-29-EVE",
+      "date": "2026-12-29",
+      "session_name": "29.12.2026 – Abend (3. Runde)",
+      "round": "3. Runde",
+      "matches": [],
+      "upcoming": [
+        {
+          "player1": "Michael van Gerwen",
+          "player1_seed": null,
+          "player2": "Ryan Joyce",
+          "player2_seed": null,
+          "best_of_sets": 7,
+          "stage_order": 3,
+          "round": "3. Runde",
+          "session_id": "WM27-2026-12-29-EVE",
+          "session_name": "29.12.2026 – Abend (3. Runde)"
+        }
+      ]
+    }
+  ]
+}

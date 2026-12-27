@@ -14,6 +14,7 @@ import streamlit as st
 
 from darts_stats.config import SILVER_DIR
 from darts_stats.db import query_pl
+from darts_stats.ingestion.wm_2027_scraper import fetch_and_cache_wm_2027
 from darts_stats.metrics.bonus_metrics import (
     bounce_back_tilt_index,
     pdc_power_scoring_and_control,
@@ -43,6 +44,11 @@ from darts_stats.metrics.transition_effects import (
     checkout_after_opponent_transition,
     opponent_checkout_after_my_transition,
     own_flow_checkout_and_setup_architect,
+)
+from darts_stats.metrics.wm_live_engine import (
+    compute_wm_session_scores,
+    evaluate_live_set_match,
+    load_wm_live_data,
 )
 
 st.set_page_config(
@@ -514,10 +520,11 @@ def main() -> None:
     st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
 
     # -------------------------------------------------------------------------
-    # 10 KLARE TABS OHNE EMOJIS (MATCH-RANKING + CHAMPION-DNA + ALLE WEITEREN TABS)
+    # 11 KLARE TABS OHNE EMOJIS (WM 2027 LIVE & SESSIONS + ALLE WEITEREN TABS)
     # -------------------------------------------------------------------------
-    tab_mrank, tab_dna, tab1, tab2, tab_lvl, tab3, tab4, tab_trans, tab5, tab6 = st.tabs(
+    tab_wm, tab_mrank, tab_dna, tab1, tab2, tab_lvl, tab3, tab4, tab_trans, tab5, tab6 = st.tabs(
         [
+            "WM 2027 Live & Sessions",
             "Match-Ranking (Excitement)",
             "Champion-DNA",
             "Match Rating v1",
@@ -530,6 +537,469 @@ def main() -> None:
             "Echte PDC Open Data",
         ]
     )
+
+    # =========================================================================
+    # TAB WM 2027: LIVE SATZMODUS-ENGINE (LMEI) & SESSION SCORES
+    # =========================================================================
+    with tab_wm:
+        section_header(
+            "2027 PDC World Darts Championship • Alexandra Palace • Satzmodus Live",
+            "WM 2027 Live-Tracker & Session-Ranking",
+            "Echtzeit-Bewertung im WM-Satzmodus (inkl. 2-Legs-Vorsprung Tie-Break im Entscheidungssatz), Live-Spannungskurve, 5-Saeulen-Profil und WM-Session-Scores.",
+            """
+            **Besonderheiten des WM-Satzmodus:**
+            - **Zwei-Ebenen-Win-Probability:** Normale Saetze gehen *First to 3 Legs*; der Entscheidungssatz nutzt die echte WM-Tie-Break-Regel (*2 Legs Vorsprung bis 5:5 Sudden Death*).
+            - **Live-Leverage (`0–100`):** Misst, wie stark *genau das aktuell laufende Leg* die Match-Siegwahrscheinlichkeit verschiebt (bei `2:2` in Satz 5 oder im Tie-Break explodiert die Leverage!).
+            - **Live Watch-Now Score (`LMEI`):** `45 % Running Quality & Drama (mit Early-Leg-Shrinkage) + 35 % Live-Leverage + 20 % WM-Prestige`.
+            - **Live-Feed-Anbindung:** Aktualisiert sich per `@st.fragment(run_every="5s")` automatisch aus `data/01_raw/wm_2027_live.json` oder einer optionalen Live-JSON-URL (z. B. eigener DartConnect-/Sportradar-/Autodarts-Proxy).
+            - **WM Session Score:** Arithmetischer Durchschnitt aller Match-Ranking-Scores einer gespielten WM-Session.
+            """,
+        )
+
+        lc1, lc2, lc3 = st.columns([1.6, 1.0, 1.0])
+        with lc1:
+            live_feed_url = st.text_input(
+                "Optional: Externe Live-JSON-URL (leer = Live-Daten von dartn.de)",
+                value="",
+                placeholder="https://.../live_match.json",
+                key="wm_live_url",
+            )
+        with lc2:
+            st.markdown("<div style='height:1.65rem'></div>", unsafe_allow_html=True)
+            if st.button("Jetzt live von dartn.de laden", width="stretch", key="btn_dartn_refresh"):
+                try:
+                    st.session_state.wm_dartn_data = fetch_and_cache_wm_2027(force_refresh=True)
+                    st.session_state.pop("wm_live_override", None)
+                    st.success("Aktuelle WM-2027-Ergebnisse frisch von dartn.de geladen!")
+                except OSError as exc:
+                    st.warning(f"Live-Abruf fehlgeschlagen ({exc}). Nutze lokalen Cache.")
+        with lc3:
+            st.markdown("<div style='height:1.65rem'></div>", unsafe_allow_html=True)
+            auto_refresh_live = st.checkbox(
+                "Live Auto-Refresh (alle 5 Sek.)",
+                value=True,
+                key="wm_auto_refresh",
+            )
+
+        # Lade echte WM-2027-Daten (alle 25+ Sessions & 98+ Spiele von dartn.de Cache / Live)
+        if "wm_dartn_data" not in st.session_state:
+            try:
+                st.session_state.wm_dartn_data = fetch_and_cache_wm_2027(force_refresh=False)
+            except OSError:
+                st.session_state.wm_dartn_data = load_wm_live_data(feed_url=None)
+        wm_full_data = st.session_state.wm_dartn_data
+
+        # Echte 2026er PDC-Averages als Lookup fuer die WM-Spieler laden
+        avg_lookup_rows = query_pl(
+            con,
+            """
+            SELECT LOWER(name) AS lname, ROUND(501.0 / NULLIF(darts_per_leg_won, 0) * 3.0, 2) AS avg_est
+            FROM open_player_seasons
+            WHERE season = 2026 AND scope = 'all' AND darts_per_leg_won IS NOT NULL
+            """,
+        )
+        player_avg_lookup = {
+            r["lname"]: float(r["avg_est"])
+            for r in avg_lookup_rows.to_dicts()
+            if r["lname"] and r["avg_est"]
+        }
+
+        @st.fragment(run_every="5s" if auto_refresh_live else None)
+        def render_wm_live_panel() -> None:
+            if live_feed_url and live_feed_url.strip().startswith(("http://", "https://")):
+                try:
+                    wm_data = load_wm_live_data(feed_url=live_feed_url)
+                except (OSError, ValueError) as exc:
+                    st.warning(f"Externe Live-URL nicht erreichbar ({exc}). Nutze dartn.de-Daten.")
+                    wm_data = wm_full_data
+            else:
+                wm_data = wm_full_data
+
+            if not wm_data.get("live_match"):
+                st.info("Aktuell kein offenes Live-Spiel im Feed gefunden.")
+                return
+
+            feed_stamp = (wm_data.get("last_updated"), wm_data["live_match"].get("match_id"))
+            if (
+                "wm_live_override" not in st.session_state
+                or st.session_state.get("wm_live_feed_stamp") != feed_stamp
+            ):
+                st.session_state.wm_live_override = wm_data["live_match"]
+                st.session_state.wm_live_feed_stamp = feed_stamp
+
+            live_match = st.session_state.wm_live_override
+            res = evaluate_live_set_match(live_match)
+
+            # Deutlicher Live-Match-Titel + Alarm-Pills
+            st.markdown(
+                f'<div class="section-kicker">AKTUELLES / NAECHSTES LIVE-SPIEL (QUELLE: DARTN.DE) • {live_match["session_label"]}</div>'
+                f'<div class="section-title">{live_match["player1_name"]} ({res["sets_p1"]}) vs. '
+                f'({res["sets_p2"]}) {live_match["player2_name"]}  —  Best of {live_match["best_of_sets"]} Sets</div>',
+                unsafe_allow_html=True,
+            )
+            alert_html = "".join(
+                f'<span class="filter-pill" style="border-color:#38BDF8; color:#F8FAFC; background:rgba(56,189,248,0.22);">{a}</span>'
+                for a in res["alerts"]
+            )
+            st.markdown(
+                f'<div class="filter-pill-bar">{alert_html}'
+                f'<span class="filter-pill">{live_match["round"]} • Aktueller Satz: {res["legs_p1"]}:{res["legs_p2"]} Legs</span>'
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+
+            lk1, lk2, lk3, lk4 = st.columns(4)
+            lk1.metric(
+                "Live Watch-Now Score",
+                f"{res['live_watch_now_score']:.1f} / 100",
+                f"Leverage: {res['live_leverage']:.1f} / 100",
+                delta_color="off",
+            )
+            lk2.metric(
+                "Satzstand",
+                f"{res['sets_p1']} : {res['sets_p2']}",
+                f"Aktueller Satz: {res['legs_p1']}:{res['legs_p2']} Legs",
+                delta_color="off",
+            )
+            lk3.metric(
+                "Live Averages",
+                f"{live_match['player1_avg']:.2f} vs {live_match['player2_avg']:.2f}",
+                f"Parity-Avg: {res['parity_avg']:.2f}",
+                delta_color="off",
+            )
+            lk4.metric(
+                "Gespielte Legs",
+                f"{res['total_legs_played']} Legs",
+                f"Ziel: {res['sets_to_win']} Saetze",
+                delta_color="off",
+            )
+
+            t_b1, t_b2, t_b3, t_b4 = st.columns([1.2, 1.2, 1.1, 1.5])
+            with t_b1:
+                if st.button(f"+ Leg fuer {live_match['player1_name']}", width="stretch"):
+                    updated = dict(live_match)
+                    new_legs = list(live_match["legs"])
+                    next_idx = len(new_legs) + 1
+                    curr_set = res["sets_p1"] + res["sets_p2"] + 1
+                    new_legs.append(
+                        {"leg_idx": next_idx, "set_no": curr_set, "winner": 1, "darts": 14, "is_break": next_idx % 2 == 0, "high_co": 0}
+                    )
+                    updated["legs"] = new_legs
+                    st.session_state.wm_live_override = updated
+                    st.rerun()
+            with t_b2:
+                if st.button(f"+ Leg fuer {live_match['player2_name']}", width="stretch"):
+                    updated = dict(live_match)
+                    new_legs = list(live_match["legs"])
+                    next_idx = len(new_legs) + 1
+                    curr_set = res["sets_p1"] + res["sets_p2"] + 1
+                    new_legs.append(
+                        {"leg_idx": next_idx, "set_no": curr_set, "winner": 2, "darts": 14, "is_break": next_idx % 2 == 1, "high_co": 0}
+                    )
+                    updated["legs"] = new_legs
+                    st.session_state.wm_live_override = updated
+                    st.rerun()
+            with t_b3:
+                if st.button("Reset Live-Stand", width="stretch"):
+                    st.session_state.wm_live_override = wm_data["live_match"]
+                    st.rerun()
+            with t_b4:
+                st.caption(f"Stand Feed: `{wm_data.get('last_updated', 'live')}` • Satzmodus-Win-Prob aktiv")
+
+            c_live_wp, c_live_rad = st.columns([1.35, 1.0], gap="large")
+            with c_live_wp:
+                curve_pd = res["curve_df"].to_pandas()
+                fig_lwp = px.line(
+                    curve_pd,
+                    x="leg_idx",
+                    y="wp_p1_pct",
+                    markers=True,
+                    title=f"Live Satzmodus-Spannungskurve: Win-Prob {live_match['player1_name']} (%)",
+                    labels={"leg_idx": "Gespieltes Leg", "wp_p1_pct": f"Win-Prob {live_match['player1_name']} (%)"},
+                    hover_data=["set_no", "sets_str", "legs_str", "leg_winner", "darts", "high_co"],
+                )
+                fig_lwp.update_traces(line={"color": "#38BDF8", "width": 2.6}, marker={"size": 7})
+                fig_lwp.add_hline(y=50, line_dash="dash", line_color="#64748B")
+                for _, b_row in curve_pd[curve_pd["set_boundary"]].iterrows():
+                    fig_lwp.add_vline(
+                        x=float(b_row["leg_idx"]),
+                        line_dash="dot",
+                        line_color="rgba(96, 165, 250, 0.45)",
+                        annotation_text=f"Satz {int(b_row['set_no'])} ({b_row['sets_str']})",
+                        annotation_position="top right",
+                        annotation_font={"size": 10, "color": "#93C5FD"},
+                    )
+                fig_lwp.update_yaxes(range=[0, 100])
+                st.plotly_chart(style_fig(fig_lwp, height=400), width="stretch")
+
+            with c_live_rad:
+                p_dict = res["pillars"]
+                cats = list(p_dict.keys())
+                vals = list(p_dict.values())
+                fig_lrad = go.Figure()
+                fig_lrad.add_trace(
+                    go.Scatterpolar(
+                        r=vals + [vals[0]],
+                        theta=cats + [cats[0]],
+                        fill="toself",
+                        line={"color": "#60A5FA", "width": 2.5},
+                        name=f"Live ({res['live_watch_now_score']:.1f})",
+                    )
+                )
+                fig_lrad.update_layout(
+                    title="Live 5-Saeulen-Profil (Satzmodus)",
+                    polar={
+                        "bgcolor": "rgba(7, 11, 20, 0.72)",
+                        "radialaxis": {"visible": True, "range": [0, 100], "gridcolor": "rgba(96, 165, 250, 0.18)"},
+                        "angularaxis": {"gridcolor": "rgba(96, 165, 250, 0.18)"},
+                    },
+                )
+                st.plotly_chart(style_fig(fig_lrad, height=400), width="stretch")
+
+        render_wm_live_panel()
+
+        st.divider()
+
+        # --- VOLLSTAENDIGE WM 2027 SPIEL-RANGLISTE (ALLE 98+ ECHTEN WM-SPIELE) ---
+        df_wm_sessions, df_wm_matches = compute_wm_session_scores(wm_full_data, player_avg_lookup)
+
+        section_header(
+            f"WM 2027 • {len(df_wm_matches)} gespielte Partien (Quelle: dartn.de)",
+            "WM 2027 Spiel-Rangliste (alle bisherigen WM-Spiele im Satzmodus)",
+            "Alle bisherigen Spiele der Darts-WM 2027 (11.12. bis heute) mit echten Satz-Legs, Tie-Breaks & Sudden-Death-Legs.",
+            """
+            Berechnet aus den echten **Satz-fuer-Satz-Leg-Ergebnissen** (`dartn.de`) fuer jedes WM-2027-Spiel:
+            - **Satz-Verlauf & GEI:** Satz-Enge, Fuehrungswechsel, Comebacks, Final-Set Tie-Break & Sudden Death (`6:5` / `5:6`).
+            - **Leg-Intensitaet:** Anzahl `3:2`-Satz-Decider & Legs pro Satz.
+            - **Upset- & Niveau-Faktor:** Verknuepft mit den echten 2026er PDC-Saisondaten & Setzlisten.
+            """,
+        )
+
+        wm_f1, wm_f2, wm_f3 = st.columns([1.2, 1.2, 1.4])
+        with wm_f1:
+            wm_round_opts = ["Alle Runden"] + sorted(df_wm_matches["round"].unique().to_list())
+            wm_round_sel = st.selectbox("WM-Runde filtern:", options=wm_round_opts, index=0, key="wm_round_sel")
+        with wm_f2:
+            wm_sort_mode = st.radio(
+                "Sortierung:",
+                options=["Beste Spiele (Score)", "Letzte Spiele (Datum)"],
+                horizontal=True,
+                key="wm_m_sort",
+            )
+        with wm_f3:
+            wm_search = st.text_input("Spieler suchen (z. B. Doets, Wattimena, Littler):", value="", key="wm_search")
+
+        df_wm_m_view = df_wm_matches
+        if wm_round_sel != "Alle Runden":
+            df_wm_m_view = df_wm_m_view.filter(pl.col("round") == wm_round_sel)
+        if wm_search.strip():
+            needle = wm_search.strip().lower()
+            df_wm_m_view = df_wm_m_view.filter(pl.col("match_label").str.to_lowercase().str.contains(needle))
+
+        if wm_sort_mode.startswith("Letzte"):
+            df_wm_m_view = df_wm_m_view.sort(["date", "match_id"], descending=[True, True])
+        else:
+            df_wm_m_view = df_wm_m_view.sort("match_score", descending=True)
+
+        wm_match_sel = st.dataframe(
+            df_wm_m_view.with_row_index("#", offset=1)
+            .select(
+                [
+                    "#",
+                    pl.col("date").alias("Datum"),
+                    pl.col("round").alias("Runde"),
+                    pl.col("match_score").alias("Score"),
+                    pl.col("match_label").alias("Match (Saetze)"),
+                    pl.col("set_scores_str").alias("Satz-Legs"),
+                    pl.col("total_legs").alias("Legs"),
+                    pl.col("set_deciders").alias("3:2 Saetze"),
+                    pl.col("sudden_death").alias("Sudden Death"),
+                    pl.col("tiebreak").alias("Tie-Break"),
+                    pl.col("upset").alias("Upset"),
+                ]
+            )
+            .to_pandas(),
+            width="stretch",
+            hide_index=True,
+            height=360,
+            on_select="rerun",
+            selection_mode="single-row",
+            key="wm_all_matches_table",
+        )
+
+        # Detail-KPIs & 5-Saeulen-Radar fuer das angeklickte WM-2027-Spiel
+        sel_wm_m = wm_match_sel.selection.rows if wm_match_sel and wm_match_sel.selection else []
+        wm_m_idx = sel_wm_m[0] if sel_wm_m else 0
+        if len(df_wm_m_view) > 0:
+            wm_m_idx = min(wm_m_idx, len(df_wm_m_view) - 1)
+            wm_focus = df_wm_m_view.row(wm_m_idx, named=True)
+            wk1, wk2, wk3, wk4 = st.columns(4)
+            wk1.metric("WM Match Score", f"{wm_focus['match_score']:.1f} / 100", wm_focus["round"], delta_color="off")
+            wk2.metric("Match-Laenge", f"{wm_focus['total_legs']} Legs", f"{wm_focus['set_deciders']}x 3:2-Saetze", delta_color="off")
+            wk3.metric("Satz-Ergebnisse", wm_focus["match_label"], wm_focus["set_scores_str"], delta_color="off")
+            wk4.metric(
+                "Drama-Status",
+                "Sudden Death!" if wm_focus["sudden_death"] else ("Tie-Break" if wm_focus["tiebreak"] else "Regulaer"),
+                "Upset!" if wm_focus["upset"] else f"Comeback: {wm_focus['comeback_sets']} Saetze",
+                delta_color="off",
+            )
+
+        st.divider()
+
+        # --- VOLLSTAENDIGE WM 2027 SESSION-RANGLISTE (ALLE 25+ SESSIONS) ---
+        section_header(
+            f"WM 2027 • {len(df_wm_sessions)} gespielte Sessions",
+            "WM 2027 Session-Rangliste (Durchschnitt der Match-Scores pro Session)",
+            "Alle bisherigen Sessions der WM 2027 im Ranking. Klick auf einen Balken, eine Tabellenzeile oder Auswahl im Menue zeigt alle Einzelspiele dieser Session.",
+            """
+            **WM Session Score:** Arithmetischer Durchschnitt aller Satzmodus-Match-Scores einer Session
+            (z. B. alle 4 Spiele einer Nachmittags- oder Abend-Session).
+            """,
+        )
+
+        # Lookup fuer alle Sessions (inkl. eventuell noch ausstehender/Live-Spiele)
+        sess_raw_by_id = {s["session_id"]: s for s in wm_full_data.get("sessions", [])}
+        sess_id_list = df_wm_sessions["session_id"].to_list()
+        sess_name_to_id = dict(
+            zip(df_wm_sessions["session_name"].to_list(), sess_id_list, strict=False)
+        )
+        if (
+            "wm_active_session_id" not in st.session_state
+            or st.session_state["wm_active_session_id"] not in sess_id_list
+        ):
+            st.session_state["wm_active_session_id"] = sess_id_list[0]
+
+        c_s_bar, c_s_tbl = st.columns([1.15, 1.25], gap="large")
+        with c_s_bar:
+            fig_sess = px.bar(
+                df_wm_sessions.head(15).to_pandas(),
+                x="session_score",
+                y="session_name",
+                orientation="h",
+                color="session_score",
+                color_continuous_scale=[[0, "#1E3A8A"], [0.5, "#3B82F6"], [1, "#93C5FD"]],
+                text="session_score",
+                title="Top 15 WM-2027-Sessions (Klick auf Balken oeffnet Spiele)",
+                labels={"session_score": "Session Score (0–100)", "session_name": ""},
+                hover_data=["matches_count", "best_match", "best_match_score", "total_legs", "decider_sets"],
+            )
+            fig_sess.update_layout(yaxis={"categoryorder": "total ascending"})
+            bar_sel = st.plotly_chart(
+                style_fig(fig_sess, height=440),
+                width="stretch",
+                on_select="rerun",
+                selection_mode="points",
+                key="wm_session_bar",
+            )
+
+        with c_s_tbl:
+            st.markdown("**Alle WM-2027-Sessions (Zeile anklicken fuer Einzelspiele):**")
+            sess_sel = st.dataframe(
+                df_wm_sessions.with_row_index("Rang", offset=1)
+                .select(
+                    [
+                        "Rang",
+                        pl.col("session_name").alias("Session"),
+                        pl.col("session_score").alias("Session Score"),
+                        pl.col("matches_count").alias("Spiele"),
+                        pl.col("best_match").alias("Top-Spiel"),
+                        pl.col("total_legs").alias("Legs"),
+                    ]
+                )
+                .to_pandas(),
+                width="stretch",
+                hide_index=True,
+                height=390,
+                on_select="rerun",
+                selection_mode="single-row",
+                key="wm_session_table",
+            )
+
+        # Synchronisiere Klick auf Balken, Tabellenzeile oder direkte Session-Auswahl
+        bar_pts = bar_sel.selection.points if bar_sel and bar_sel.selection else []
+        bar_clicked_name = str(bar_pts[0].get("y")) if bar_pts and bar_pts[0].get("y") else None
+        bar_clicked_id = sess_name_to_id.get(bar_clicked_name) if bar_clicked_name else None
+
+        sel_s_rows = sess_sel.selection.rows if sess_sel and sess_sel.selection else []
+        tbl_clicked_id = (
+            sess_id_list[sel_s_rows[0]]
+            if sel_s_rows and 0 <= sel_s_rows[0] < len(sess_id_list)
+            else None
+        )
+
+        if bar_clicked_id and bar_clicked_id != st.session_state.get("_wm_prev_bar_sid"):
+            st.session_state["wm_active_session_id"] = bar_clicked_id
+            st.session_state["wm_session_dropdown"] = bar_clicked_id
+        st.session_state["_wm_prev_bar_sid"] = bar_clicked_id
+
+        if tbl_clicked_id and tbl_clicked_id != st.session_state.get("_wm_prev_tbl_sid"):
+            st.session_state["wm_active_session_id"] = tbl_clicked_id
+            st.session_state["wm_session_dropdown"] = tbl_clicked_id
+        st.session_state["_wm_prev_tbl_sid"] = tbl_clicked_id
+
+        # Direkt-Auswahlbox (immer synchron mit Balken- & Tabellenklick)
+        sess_label_map = {
+            row["session_id"]: f"#{idx + 1} | {row['session_name']} — Score {row['session_score']:.1f} ({row['matches_count']} Spiele)"
+            for idx, row in enumerate(df_wm_sessions.to_dicts())
+        }
+        cur_sid = st.session_state["wm_active_session_id"]
+        cur_idx = sess_id_list.index(cur_sid) if cur_sid in sess_id_list else 0
+        picked_sid = st.selectbox(
+            "Session-Detailansicht (oder oben Balken / Tabellenzeile anklicken):",
+            options=sess_id_list,
+            index=cur_idx,
+            format_func=lambda sid: sess_label_map.get(sid, sid),
+            key="wm_session_dropdown",
+        )
+        if picked_sid != st.session_state.get("_wm_prev_drop_sid"):
+            st.session_state["wm_active_session_id"] = picked_sid
+        st.session_state["_wm_prev_drop_sid"] = picked_sid
+
+        active_sid = st.session_state["wm_active_session_id"]
+        chosen_sess = df_wm_sessions.filter(pl.col("session_id") == active_sid).row(0, named=True)
+        df_sess_detail = df_wm_matches.filter(pl.col("session_id") == active_sid).sort(
+            "match_score", descending=True
+        )
+
+        st.markdown(
+            f'<div class="header-kicker">Session-Detailansicht • {chosen_sess["date"]}</div>'
+            f'<div style="font-size:1.25rem;font-weight:700;color:#F8FAFC;margin-bottom:0.4rem;">'
+            f'{chosen_sess["session_name"]}</div>',
+            unsafe_allow_html=True,
+        )
+        sk1, sk2, sk3, sk4 = st.columns(4)
+        sk1.metric("Session Score", f"{chosen_sess['session_score']:.1f} / 100", "Durchschnitt aller Spiele", delta_color="off")
+        sk2.metric("Spiele in Session", f"{chosen_sess['matches_count']}", f"{chosen_sess['decider_sets']}x 3:2-Saetze", delta_color="off")
+        sk3.metric("Gesamt-Legs", f"{chosen_sess['total_legs']}", f"Schnitt {chosen_sess['total_legs'] / max(1, chosen_sess['matches_count']):.1f} Legs/Spiel", delta_color="off")
+        sk4.metric("Top-Spiel der Session", f"{chosen_sess['best_match_score']:.1f} / 100", chosen_sess["best_match"], delta_color="off")
+
+        st.dataframe(
+            df_sess_detail.with_row_index("#", offset=1)
+            .select(
+                [
+                    "#",
+                    pl.col("match_label").alias("Match (Saetze)"),
+                    pl.col("match_score").alias("Match Score"),
+                    pl.col("set_scores_str").alias("Satz-Legs"),
+                    pl.col("total_legs").alias("Legs"),
+                    pl.col("set_deciders").alias("3:2 Saetze"),
+                    pl.col("pillar_suspense").alias("Satz-Drama"),
+                    pl.col("pillar_leg_drama").alias("Leg-Intensitaet"),
+                    pl.col("sudden_death").alias("Sudden Death"),
+                    pl.col("tiebreak").alias("Tie-Break"),
+                    pl.col("upset").alias("Upset"),
+                ]
+            )
+            .to_pandas(),
+            width="stretch",
+            hide_index=True,
+        )
+
+        raw_sess_obj = sess_raw_by_id.get(active_sid, {})
+        upcoming_in_sess = raw_sess_obj.get("upcoming", [])
+        if upcoming_in_sess:
+            up_labels = ", ".join(f"{u['player1']} vs. {u['player2']}" for u in upcoming_in_sess)
+            st.caption(f"Noch ausstehend / Live in dieser Session: {up_labels}")
 
     # =========================================================================
     # TAB MATCH-RANKING: MATCH ENTERTAINMENT & QUALITY SCORE (MEQS 0-100)

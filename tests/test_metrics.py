@@ -5,6 +5,7 @@ from __future__ import annotations
 import duckdb
 import pytest
 
+from darts_stats.ingestion.wm_2027_scraper import fetch_and_cache_wm_2027
 from darts_stats.metrics.bonus_metrics import bounce_back_tilt_index
 from darts_stats.metrics.champion_dna import champion_dna_analysis
 from darts_stats.metrics.functional_double import functional_double_rate
@@ -29,6 +30,13 @@ from darts_stats.metrics.transition_effects import (
     checkout_after_opponent_transition,
     opponent_checkout_after_my_transition,
     own_flow_checkout_and_setup_architect,
+)
+from darts_stats.metrics.wm_live_engine import (
+    compute_wm_session_scores,
+    evaluate_live_set_match,
+    leg_leverage_sets,
+    load_wm_live_data,
+    match_win_prob_sets,
 )
 
 
@@ -404,3 +412,44 @@ def test_match_excitement_ranks_major_thriller_above_floor_blowout() -> None:
     assert top["match_score"] > 80.0
     assert bot["match_score"] < 40.0
     assert top["score_pure_onboard"] > bot["score_pure_onboard"] + 40.0
+
+
+def test_wm_set_mode_live_and_session_scores() -> None:
+    # 1) Satzmodus-Win-Prob & Leverage: 2:2 im Entscheidungssatz (Best of 7 -> 3:3) hat deutlich mehr Leverage als 0:0 in Satz 1
+    assert match_win_prob_sets(0, 0, 0, 0, sets_to_win=4) == pytest.approx(0.5)
+    lev_start = leg_leverage_sets(0, 0, 0, 0, sets_to_win=4)
+    lev_decider_tie = leg_leverage_sets(3, 3, 2, 2, sets_to_win=4)
+    lev_sudden_death = leg_leverage_sets(3, 3, 5, 5, sets_to_win=4)
+    assert lev_decider_tie > lev_start * 3.0
+    assert lev_sudden_death == pytest.approx(1.0)
+
+    # 2) Live-Bewertung & Session-Score auf wm_2027_live.json
+    data = load_wm_live_data()
+    live_res = evaluate_live_set_match(data["live_match"])
+    assert 0.0 <= live_res["live_watch_now_score"] <= 100.0
+    assert len(live_res["pillars"]) == 5
+    assert len(live_res["curve_df"]) == len(data["live_match"]["legs"]) + 1
+
+    df_sess, df_sess_matches = compute_wm_session_scores(data)
+    assert len(df_sess) >= 3
+    # Pruefe exakt: Session Score == Durchschnitt der Match Scores in dieser Session
+    first_sid = df_sess.row(0, named=True)["session_id"]
+    sess_score = df_sess.row(0, named=True)["session_score"]
+    mean_m = df_sess_matches.filter(df_sess_matches["session_id"] == first_sid)["match_score"].mean()
+    assert sess_score == pytest.approx(round(mean_m, 1), abs=0.1)
+
+
+def test_wm_2027_real_dartn_cache_sessions_and_matches() -> None:
+    wm_data = fetch_and_cache_wm_2027(force_refresh=False)
+    df_sess, df_matches = compute_wm_session_scores(wm_data)
+    assert len(df_sess) >= 25
+    assert len(df_matches) >= 98
+    # Stichprobe: reale WM-2027-Spiele vom 27.12.2026 muessen enthalten sein
+    matchups = set(df_matches["match_label"].to_list())
+    assert any("Dekker" in m and "Doets" in m for m in matchups)
+    assert any("Gawlas" in m and "Wattimena" in m for m in matchups)
+    # Exakte Konsistenz: Session-Score == Durchschnitt der Match-Scores der jeweiligen Session
+    top_sess = df_sess.row(0, named=True)
+    mean_top = df_matches.filter(df_matches["session_id"] == top_sess["session_id"])["match_score"].mean()
+    assert top_sess["session_score"] == pytest.approx(mean_top, abs=0.1)
+
