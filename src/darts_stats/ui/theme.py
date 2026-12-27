@@ -48,10 +48,13 @@ def inject_cockpit_theme(cockpit_mode: bool = True) -> None:
                 linear-gradient(180deg, #070C1A 0%, #040710 100%);
         }}
 
-        /* Streamlit Chrome dezent & platzsparend machen */
-        header[data-testid="stHeader"] {{
-            background: transparent !important;
-            height: 2.1rem !important;
+        /* Streamlit Header-Overlay komplett deaktivieren, damit Top-Leiste & Vollbild 100 % klickbar sind */
+        header[data-testid="stHeader"],
+        div[data-testid="stToolbar"],
+        div[data-testid="stDecoration"] {{
+            display: none !important;
+            pointer-events: none !important;
+            height: 0 !important;
         }}
         .stMainBlockContainer {{
             padding-top: {top_pad} !important;
@@ -62,6 +65,14 @@ def inject_cockpit_theme(cockpit_mode: bool = True) -> None:
         }}
         div[data-testid="stVerticalBlock"] {{
             gap: {gap_y} !important;
+        }}
+        /* Streamlit setzt standardmaessig margin-bottom: -1rem auf Markdown-Container;
+           mit kompaktem Cockpit-Gap wuerde das Text ueber das naechste Element schieben. */
+        div[data-testid="stMarkdownContainer"] {{
+            margin-bottom: 0 !important;
+        }}
+        div[data-testid="stMarkdownContainer"] > p:last-child {{
+            margin-bottom: 0 !important;
         }}
         section[data-testid="stSidebar"] {{
             background: linear-gradient(180deg, #0A1224 0%, #050914 100%);
@@ -220,11 +231,11 @@ def inject_cockpit_theme(cockpit_mode: bool = True) -> None:
         }}
         .hero-kpi-value {{
             font-family: 'Space Grotesk', sans-serif;
-            font-size: 1.42rem;
+            font-size: clamp(1.02rem, 1.32vw, 1.34rem);
             font-weight: 700;
             color: #F8FAFC;
             font-variant-numeric: tabular-nums;
-            line-height: 1.15;
+            line-height: 1.18;
             margin: 0.16rem 0;
             white-space: nowrap;
             overflow: hidden;
@@ -246,20 +257,22 @@ def inject_cockpit_theme(cockpit_mode: bool = True) -> None:
             letter-spacing: 0.12em;
             text-transform: uppercase;
             color: #38BDF8;
-            line-height: 1.15;
+            line-height: 1.25;
+            margin-bottom: 0.1rem;
         }}
         .panel-title {{
             font-family: 'Space Grotesk', sans-serif;
-            font-size: 1.05rem;
+            font-size: 1.04rem;
             font-weight: 600;
             color: #F8FAFC;
-            line-height: 1.25;
-            margin: 0.05rem 0 0.1rem 0;
+            line-height: 1.28;
+            margin: 0 0 0.15rem 0;
         }}
         .panel-sub {{
             font-size: 0.78rem;
             color: #94A3B8;
-            line-height: 1.3;
+            line-height: 1.35;
+            margin-bottom: 0.12rem;
         }}
 
         /* Category Navigation Card */
@@ -451,7 +464,7 @@ def render_subview_header(kicker: str, title: str, subtitle: str, explain_md: st
 
 
 def render_fullscreen_button() -> None:
-    """Echter Browser-Vollbild-Button direkt im Haupt-DOM via st.html(..., unsafe_allow_javascript=True)."""
+    """Echter Browser-Vollbild-Button via Document-Event-Delegation (DOMPurify-sicher & Rerun-stabil)."""
     st.html(
         """
         <style>
@@ -463,27 +476,29 @@ def render_fullscreen_button() -> None:
                 justify-content: center;
                 gap: 7px;
                 border-radius: 8px;
-                border: 1px solid rgba(56, 189, 248, 0.38);
-                background: linear-gradient(135deg, rgba(15, 27, 56, 0.92), rgba(12, 22, 44, 0.96));
+                border: 1px solid rgba(56, 189, 248, 0.42);
+                background: linear-gradient(135deg, rgba(15, 27, 56, 0.94), rgba(12, 22, 44, 0.98));
                 color: #E0F2FE;
                 font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
-                font-size: 0.78rem;
+                font-size: 0.80rem;
                 font-weight: 600;
                 letter-spacing: 0.01em;
                 cursor: pointer;
                 transition: all 0.16s ease;
                 box-sizing: border-box;
+                position: relative;
+                z-index: 50;
             }
             .agy-fs-btn:hover {
                 border-color: #38BDF8;
-                background: linear-gradient(135deg, rgba(37, 99, 235, 0.45), rgba(14, 165, 233, 0.35));
+                background: linear-gradient(135deg, rgba(37, 99, 235, 0.50), rgba(14, 165, 233, 0.38));
                 color: #FFFFFF;
-                box-shadow: 0 0 14px rgba(56, 189, 248, 0.28);
+                box-shadow: 0 0 14px rgba(56, 189, 248, 0.32);
             }
             .agy-fs-btn.active {
                 border-color: #10B981;
                 color: #A7F3D0;
-                background: rgba(16, 185, 129, 0.18);
+                background: rgba(16, 185, 129, 0.20);
             }
             .agy-fs-btn svg {
                 width: 14px;
@@ -493,6 +508,7 @@ def render_fullscreen_button() -> None:
                 stroke-width: 2;
                 stroke-linecap: round;
                 stroke-linejoin: round;
+                pointer-events: none;
             }
         </style>
         <button id="agy-fs-btn" class="agy-fs-btn" type="button" title="Browser-Vollbild umschalten (Alternativ: F11)">
@@ -503,43 +519,50 @@ def render_fullscreen_button() -> None:
         </button>
         <script>
             (function() {
-                const btn = document.getElementById('agy-fs-btn');
-                const lbl = document.getElementById('agy-fs-label');
-                if (!btn || btn.dataset.bound === '1') return;
-                btn.dataset.bound = '1';
-
-                function syncLabel() {
+                function syncFsBtn() {
+                    const btn = document.getElementById('agy-fs-btn');
+                    const lbl = document.getElementById('agy-fs-label');
+                    if (!btn || !lbl) return;
                     const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-                    if (lbl) lbl.textContent = isFs ? 'Beenden' : 'Vollbild';
+                    lbl.textContent = isFs ? 'Beenden' : 'Vollbild';
                     btn.classList.toggle('active', isFs);
                 }
 
-                btn.addEventListener('click', async () => {
-                    const el = document.documentElement;
-                    try {
-                        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-                            if (el.requestFullscreen) {
-                                await el.requestFullscreen();
-                            } else if (el.webkitRequestFullscreen) {
-                                el.webkitRequestFullscreen();
+                if (!window.__agyFsDelegated) {
+                    window.__agyFsDelegated = true;
+                    document.addEventListener('click', async function(ev) {
+                        const target = ev.target;
+                        const btn = target && target.closest ? target.closest('#agy-fs-btn') : null;
+                        if (!btn) return;
+                        ev.preventDefault();
+                        const el = document.documentElement;
+                        try {
+                            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                                if (el.requestFullscreen) {
+                                    await el.requestFullscreen();
+                                } else if (el.webkitRequestFullscreen) {
+                                    el.webkitRequestFullscreen();
+                                }
+                            } else {
+                                if (document.exitFullscreen) {
+                                    await document.exitFullscreen();
+                                } else if (document.webkitExitFullscreen) {
+                                    document.webkitExitFullscreen();
+                                }
                             }
-                        } else {
-                            if (document.exitFullscreen) {
-                                await document.exitFullscreen();
-                            } else if (document.webkitExitFullscreen) {
-                                document.webkitExitFullscreen();
+                        } catch (e) {
+                            const lbl = btn.querySelector('#agy-fs-label');
+                            if (lbl) {
+                                lbl.textContent = 'Taste F11';
+                                setTimeout(syncFsBtn, 2000);
                             }
                         }
-                    } catch (err) {
-                        if (lbl) lbl.textContent = 'Taste F11';
-                        setTimeout(syncLabel, 2200);
-                    }
-                    syncLabel();
-                });
-
-                document.addEventListener('fullscreenchange', syncLabel);
-                document.addEventListener('webkitfullscreenchange', syncLabel);
-                syncLabel();
+                        syncFsBtn();
+                    });
+                    document.addEventListener('fullscreenchange', syncFsBtn);
+                    document.addEventListener('webkitfullscreenchange', syncFsBtn);
+                }
+                syncFsBtn();
             })();
         </script>
         """,

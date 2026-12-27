@@ -18,11 +18,11 @@ from darts_stats.ui.context import DashboardContext
 from darts_stats.ui.theme import render_hero_kpi, style_fig
 
 
-def _jump_to(section_name: str, subview_key: str | None = None, subview_val: str | None = None) -> None:
+def _jump_to_cb(section_name: str, subview_key: str | None = None, subview_val: str | None = None) -> None:
+    """On-Click-Callback: laeuft VOR Widget-Instanziierung, vermeidet StreamlitWidgetAlreadyInstantiatedError."""
     st.session_state["nav_workspace"] = section_name
     if subview_key and subview_val:
         st.session_state[subview_key] = subview_val
-    st.rerun()
 
 
 def render_overview(ctx: DashboardContext) -> None:
@@ -153,8 +153,14 @@ def render_overview(ctx: DashboardContext) -> None:
                 unsafe_allow_html=True,
             )
         with h2:
-            if st.button("WM Studio ->", key="ov_btn_wm", width="stretch", type="primary"):
-                _jump_to("WM 2027")
+            st.button(
+                "WM Studio ->",
+                key="ov_btn_wm",
+                width="stretch",
+                type="primary",
+                on_click=_jump_to_cb,
+                args=("WM 2027",),
+            )
 
         wm_quick_tab = st.pills(
             "WM Schnellansicht",
@@ -219,8 +225,13 @@ def render_overview(ctx: DashboardContext) -> None:
                 unsafe_allow_html=True,
             )
         with m2:
-            if st.button("Spieler-DNA ->", key="ov_btn_dna", width="stretch"):
-                _jump_to("Spieler-DNA")
+            st.button(
+                "Spieler-DNA ->",
+                key="ov_btn_dna",
+                width="stretch",
+                on_click=_jump_to_cb,
+                args=("Spieler-DNA",),
+            )
 
         viz_pick = st.pills(
             "Elite Visual",
@@ -329,5 +340,10 @@ def render_overview(ctx: DashboardContext) -> None:
                     unsafe_allow_html=True,
                 )
             with c_go:
-                if st.button("Oeffnen", key=f"ov_go_{nav_target}", width="stretch"):
-                    _jump_to(nav_target)
+                st.button(
+                    "Oeffnen",
+                    key=f"ov_go_{nav_target}",
+                    width="stretch",
+                    on_click=_jump_to_cb,
+                    args=(nav_target,),
+                )
