@@ -9,6 +9,15 @@ from darts_stats.ingestion.wm_2027_scraper import fetch_and_cache_wm_2027
 from darts_stats.metrics.bonus_metrics import bounce_back_tilt_index
 from darts_stats.metrics.champion_dna import champion_dna_analysis
 from darts_stats.metrics.functional_double import functional_double_rate
+from darts_stats.metrics.global_stats import (
+    filtered_visit_checkout_leaderboard,
+    global_checkout_leaderboard,
+    global_doubles_leaderboard,
+    global_leg_length_distribution,
+    global_season_trends,
+    global_tour_summary_kpis,
+    global_tournament_series_comparison,
+)
 from darts_stats.metrics.level_scaling import (
     performance_by_opponent_avg,
     performance_by_opponent_rank,
@@ -452,4 +461,102 @@ def test_wm_2027_real_dartn_cache_sessions_and_matches() -> None:
     top_sess = df_sess.row(0, named=True)
     mean_top = df_matches.filter(df_matches["session_id"] == top_sess["session_id"])["match_score"].mean()
     assert top_sess["session_score"] == pytest.approx(mean_top, abs=0.1)
+
+
+def test_global_tour_wide_stats_doubles_checkouts_and_series() -> None:
+    con = duckdb.connect(":memory:")
+    con.execute(
+        """
+        CREATE TABLE open_order_of_merit (month_end VARCHAR, position INTEGER, participant_id INTEGER);
+        INSERT INTO open_order_of_merit VALUES ('2026-12-31', 1, 1), ('2026-12-31', 25, 2);
+
+        CREATE TABLE open_player_doubles (participant_id INTEGER, season INTEGER, target VARCHAR, attempts INTEGER, hits INTEGER);
+        INSERT INTO open_player_doubles VALUES
+            (1, 0, 'D8',  100, 45),
+            (2, 0, 'D8',  100, 41),
+            (1, 0, 'D20', 200, 76),
+            (1, 2026, 'D16', 100, 44);
+
+        CREATE TABLE open_checkout_by_score (
+            score_left INTEGER, visits BIGINT, checked_out BIGINT, checkout_pct DOUBLE,
+            bust_pct DOUBLE, finishable BOOLEAN, bogey BOOLEAN, fewest_darts INTEGER, standard_route VARCHAR
+        );
+        INSERT INTO open_checkout_by_score VALUES
+            (170, 50000, 1050, 2.10, 0.0, TRUE, FALSE, 3, 'T20 T20 DB'),
+            (164, 30000,  480, 1.60, 0.0, TRUE, FALSE, 3, 'T20 T18 DB'),
+            (169, 10000,    0, 0.00, 0.0, FALSE, TRUE, 0, ''),
+            (121, 40000, 5200, 13.0, 0.2, TRUE, FALSE, 3, 'T20 T11 D14'),
+            (40, 100000, 62000, 62.0, 1.1, TRUE, FALSE, 1, 'D20');
+
+        CREATE TABLE open_player_seasons (
+            season INTEGER, scope VARCHAR, matches INTEGER, legs_tracked INTEGER, visits INTEGER,
+            darts_per_leg_won DOUBLE, legs_won_tracked INTEGER, dbl_hits INTEGER, dbl_attempts INTEGER,
+            clutch_hits INTEGER, clutch_attempts INTEGER, b180 INTEGER, b140_179 INTEGER,
+            b100_139 INTEGER, b60_99 INTEGER, b0_59 INTEGER, holds INTEGER, legs_on_throw INTEGER,
+            breaks INTEGER, legs_against_throw INTEGER, legs_12 INTEGER, legs_15 INTEGER
+        );
+        INSERT INTO open_player_seasons VALUES
+            (0, 'all', 200, 1000, 5000, 15.0, 500, 400, 1000, 40, 100, 200, 800, 1500, 1800, 700, 320, 500, 180, 500, 75, 300),
+            (2026, 'all', 100, 500, 2500, 14.5, 250, 210, 500, 22, 50, 120, 420, 760, 850, 350, 165, 250, 85, 250, 45, 160);
+
+        CREATE TABLE open_player_splits (
+            season INTEGER, split VARCHAR, split_value VARCHAR, matches INTEGER, legs_tracked INTEGER, visits INTEGER,
+            darts_per_leg_won DOUBLE, legs_won_tracked INTEGER, dbl_hits INTEGER, dbl_attempts INTEGER,
+            clutch_hits INTEGER, clutch_attempts INTEGER, b180 INTEGER, b140_179 INTEGER,
+            b100_139 INTEGER, b60_99 INTEGER, b0_59 INTEGER, holds INTEGER, legs_on_throw INTEGER,
+            breaks INTEGER, legs_against_throw INTEGER, legs_12 INTEGER, legs_15 INTEGER
+        );
+        INSERT INTO open_player_splits VALUES
+            (0, 'series', 'world-championship', 200, 1200, 6000, 14.8, 600, 480, 1200, 50, 120, 280, 960, 1800, 2100, 860, 390, 600, 210, 600, 96, 370);
+
+        CREATE TABLE open_leg_lengths (season INTEGER, stage VARCHAR, darts INTEGER, legs INTEGER);
+        INSERT INTO open_leg_lengths VALUES
+            (2026, 'tv', 12, 30), (2026, 'tv', 15, 70), (2026, 'floor', 15, 100);
+
+        CREATE TABLE matches (match_id VARCHAR, match_date DATE, tournament VARCHAR, is_televised BOOLEAN, is_major BOOLEAN);
+        INSERT INTO matches VALUES ('M1', DATE '2026-12-20', 'World Championship', TRUE, TRUE);
+
+        CREATE TABLE visits (
+            match_id VARCHAR, opponent_rank INTEGER, score_before INTEGER,
+            darts_used INTEGER, is_checkout BOOLEAN, is_bust BOOLEAN
+        );
+        INSERT INTO visits VALUES
+            ('M1', 5, 170, 3, TRUE, FALSE),
+            ('M1', 5, 170, 3, FALSE, FALSE),
+            ('M1', 5, 170, 3, FALSE, FALSE),
+            ('M1', 5, 170, 3, FALSE, FALSE),
+            ('M1', 5, 170, 3, FALSE, FALSE);
+        """
+    )
+
+    df_dbl = global_doubles_leaderboard(con, season=None, min_attempts=50)
+    assert df_dbl.row(0, named=True)["target"] == "D8"
+    assert df_dbl.row(0, named=True)["hit_pct"] == pytest.approx(43.0)
+    df_dbl_top16 = global_doubles_leaderboard(con, season=None, max_world_rank=16, min_attempts=50)
+    assert df_dbl_top16.row(0, named=True)["hit_pct"] == pytest.approx(45.0)
+
+    df_co_160 = global_checkout_leaderboard(con, min_score=161, max_score=170, only_finishable=True, min_visits=100)
+    assert [r["score_left"] for r in df_co_160.to_dicts()] == [170, 164]  # 169 Bogey gefiltert!
+    assert df_co_160.row(0, named=True)["standard_route"] == "T20 T20 DB"
+
+    df_vco = filtered_visit_checkout_leaderboard(
+        con, min_score=161, max_score=170, tournament_scope="majors", tournament_name="World Championship", year=2026, min_visits=5
+    )
+    assert len(df_vco) == 1
+    assert df_vco.row(0, named=True)["checkout_pct"] == pytest.approx(20.0)
+
+    kpis = global_tour_summary_kpis(con, series_key="all", season=None)
+    assert kpis["dbl_pct"] == pytest.approx(40.0)
+    assert kpis["hold_pct"] == pytest.approx(64.0)
+
+    df_ser = global_tournament_series_comparison(con, season=None)
+    assert df_ser.row(0, named=True)["series_label"] == "World Championship (WM)"
+
+    df_tr = global_season_trends(con)
+    assert len(df_tr) == 1 and df_tr.row(0, named=True)["season"] == 2026
+
+    df_ll = global_leg_length_distribution(con, season=2026, stage="tv")
+    assert df_ll.filter(df_ll["darts_bin"] == 12)["share_pct"].to_list() == [30.0]
+    con.close()
+
 
