@@ -658,6 +658,7 @@ def main() -> None:
                         pl.col("tournament").alias("Turnier"),
                         pl.col("stage").alias("Runde"),
                         pl.col("match_label").alias("Match"),
+                        pl.col("total_legs").alias("Legs"),
                         pl.col("player1_avg").alias("Avg 1"),
                         pl.col("player2_avg").alias("Avg 2"),
                         pl.col("both_had_match_darts").alias("Beide Matchdarts"),
@@ -698,25 +699,57 @@ def main() -> None:
                 """,
             )
 
-            # Detail-KPI-Leiste fuer das angeklickte Spiel
-            dk1, dk2, dk3, dk4, dk5, dk6 = st.columns(6)
-            dk1.metric("Match Score", f"{focus_r[active_score_col]:.1f} / 100", f"On-Board: {focus_r['score_pure_onboard']:.1f}")
-            dk2.metric(
-                "Matchdarts",
-                f"Beide ({focus_r['survived_match_darts']} ueberlebt)" if focus_r["both_had_match_darts"] else "Einseitig",
-                f"Comeback: {focus_r['max_comeback_deficit']} Legs",
+            # Detail-KPI-Karten in 2 breiten 4er-Reihen (vollstaendig lesbar ohne Abschneiden)
+            dk1, dk2, dk3, dk4 = st.columns(4)
+            dk1.metric(
+                "Match Score",
+                f"{focus_r[active_score_col]:.1f} / 100",
+                f"On-Board: {focus_r['score_pure_onboard']:.1f}",
+                delta_color="off",
             )
-            dk3.metric("Dual-Double-Legs", f"{focus_r['dual_double_leg_pct']:.1f} %", f"Kopf-an-Kopf: {focus_r['neck_and_neck_pct']:.1f} %")
-            dk4.metric("3.-Dart-Checkouts", f"{focus_r['third_dart_checkout_pct']:.1f} %", f"GEI-Swing: {focus_r['norm_wp_gei']:.2f}")
+            dk2.metric(
+                "Match-Laenge",
+                f"{focus_r['total_legs']} Legs",
+                f"Stand {focus_r['player1_legs']}:{focus_r['player2_legs']}",
+                delta_color="off",
+            )
+            dk3.metric(
+                "Matchdarts",
+                f"Beide ({focus_r['survived_match_darts']} abgew.)" if focus_r["both_had_match_darts"] else "Einseitig",
+                f"Comeback: {focus_r['max_comeback_deficit']} Legs",
+                delta_color="off",
+            )
+            dk4.metric(
+                "Dual-Double-Legs",
+                f"{focus_r['dual_double_leg_pct']:.1f} %",
+                f"Kopf-an-Kopf: {focus_r['neck_and_neck_pct']:.1f} %",
+                delta_color="off",
+            )
+
+            dk5, dk6, dk7, dk8 = st.columns(4)
             dk5.metric(
-                "100+ Finishes",
-                f"{focus_r['ton_plus_checkouts']} ({focus_r['clutch_ton_checkouts']} Clutch)",
-                f"Max CO: {focus_r['highest_checkout']}",
+                "3.-Dart-Checkouts",
+                f"{focus_r['third_dart_checkout_pct']:.1f} %",
+                f"GEI-Swing: {focus_r['norm_wp_gei']:.2f}",
+                delta_color="off",
             )
             dk6.metric(
-                "180er & Crescendo",
+                "100+ Finishes",
+                f"{focus_r['ton_plus_checkouts']} ({focus_r['clutch_ton_checkouts']} Clutch)",
+                f"Max Checkout: {focus_r['highest_checkout']}",
+                delta_color="off",
+            )
+            dk7.metric(
+                "180er gesamt",
                 f"{focus_r['total_180s']}x 180",
-                f"Endphase: {focus_r['crescendo_avg_delta']:+.1f} Avg",
+                f"{focus_r['rate_180_per_leg']:.2f} pro Leg",
+                delta_color="off",
+            )
+            dk8.metric(
+                "Crescendo Endphase",
+                f"{focus_r['crescendo_avg_delta']:+.2f} Avg",
+                f"Parity-Avg: {focus_r['parity_adj_avg']:.2f}",
+                delta_color="off",
             )
 
             c_mrad, c_mwp = st.columns([1.0, 1.3], gap="large")

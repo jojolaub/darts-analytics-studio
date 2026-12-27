@@ -338,17 +338,18 @@ def rank_matches_by_excitement(
         pillars AS (
             SELECT
                 *,
-                -- SAEULE 1: SPANNUNG & MATCH-VERLAUF (0..100)
+                -- SAEULE 1: SPANNUNG & MATCH-VERLAUF (0..100, inkl. Match-Laengen-/Epik-Bonus)
                 LEAST(
                     100.0,
                     GREATEST(
                         0.0,
-                        36.0 * POWER(closeness_ratio, 1.5)
-                        + CASE WHEN is_decider_finish THEN 14.0 ELSE 0.0 END
-                        + CASE WHEN both_had_match_darts THEN 22.0 ELSE 0.0 END
-                        + LEAST(12.0, survived_match_darts * 4.0)
-                        + LEAST(16.0, norm_wp_gei * 9.5)
-                        + LEAST(12.0, max_comeback_deficit * 3.5 + lead_swing_events * 1.6)
+                        34.0 * POWER(closeness_ratio, 1.5)
+                        + CASE WHEN is_decider_finish THEN 13.0 ELSE 0.0 END
+                        + CASE WHEN both_had_match_darts THEN 21.0 ELSE 0.0 END
+                        + LEAST(11.0, survived_match_darts * 3.8)
+                        + LEAST(15.0, norm_wp_gei * 9.0)
+                        + LEAST(10.0, max_comeback_deficit * 3.2 + lead_swing_events * 1.4)
+                        + LEAST(8.0, GREATEST(0.0, (total_legs - 9) * 0.65))
                     )
                 ) AS pillar_suspense,
 
@@ -434,6 +435,7 @@ def rank_matches_by_excitement(
             player2_rank,
             player1_legs,
             player2_legs,
+            total_legs,
             winner_name,
             player1_avg,
             player2_avg,
@@ -448,6 +450,7 @@ def rank_matches_by_excitement(
             neck_and_neck_pct,
             third_dart_checkout_pct,
             total_180s,
+            rate_180_per_leg,
             back_to_back_180s,
             nine_darters,
             crescendo_avg_delta,
