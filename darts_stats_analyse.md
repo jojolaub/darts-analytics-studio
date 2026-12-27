@@ -214,3 +214,50 @@ Eine vollständige Korrelations- und Split-Analyse über alle echten PDC-Tabelle
 ### 5. Match-Timing-Effizienz & Power-to-Low Ratio
 * **Match-Timing-Effizienz (`Match Win % minus Leg Win %`):** Hat mit **$\rho = +0,701$** eine stärkere Korrelation mit dem Weltranglisten-Preisgeld als die reine Doppelquote ($\rho = +0,435$)! Sie misst, wer die *entscheidenden* Legs gewinnt (6:5-Siege statt 6:0-Blowouts gegen schwache Gegner). Weltspitze: **Luke Littler (`+20,08 pp`)**, **Luke Humphries (`+13,80 pp`)**, **Gerwyn Price (`+11,64 pp`)**, **Jonny Clayton (`+11,04 pp`)**.
 * **Power-to-Low Ratio (`140+ Aufnahmen / <60 Aufnahmen`):** Nur eine Handvoll Spieler weltweit wirft mehr `140+`-Aufnahmen als `< 60`-Ausreißer (`Ratio > 1,0`): **Littler (`1,194`)**, **Humphries (`1,173`)**, **Anderson (`1,141`)**, **Bunting (`1,118`)**, **Clayton (`1,107`)**.
+
+
+---
+
+## 8. Match Entertainment & Quality Score (MEQS 0–100) – Match-Ranking-Architektur
+
+Um jedes einzelne Darts-Match nach seinem **wahrgenommenen Unterhaltungs-, Dramatik- und Qualitätswert** zu bewerten, wurde die Engine [match_excitement.py](src/darts_stats/metrics/match_excitement.py) entwickelt.
+
+### A. Erkenntnisse aus der Analyse echter Klassiker & der Sport-Analytics-Literatur
+
+Ein Vergleich dreier legendärer, aber völlig unterschiedlich strukturierter PDC-Klassiker zeigt, warum einfache Formeln (z. B. nur Match-Average oder nur Deciding Leg) scheitern:
+1. **Humphries vs. Cullen (WM 2024 Achtelfinale, 4:3 Sätze / 6:5 Sudden Death, `99,23` vs. `98,66` Avg):**
+   * *Treiber:* Aufholjagd nach 1:3-Satzrückstand, **2 überlebte Matchdarts**, permanente Führungswechsel (*Win-Probability-Swings*) und extreme Ausgeglichenheit.
+2. **Doets vs. Michael Smith (WM 2025 Runde 2, 3:2 Sätze / 6:4 Tie-Break, `96,90` vs. `96,93` Avg):**
+   * *Treiber:* Trotz „nur“ ~97er Gesamt-Average eines der packendsten WM-Spiele, weil die **Parität extrem hoch** war (`0,03` Punkte Differenz!), unter Druck **High- & Bullseye-Finishes** (`123`, `90` über Bull) fielen und im Entscheidungssatz ein massiver **Crescendo-Effekt** (`> 105` Average beider Spieler über die letzten 10 Legs!) einsetzte (*Peak-End-Rule* nach Kahneman).
+3. **Littler vs. Humphries (Premier League Finale 2024, 11:7, `105,60` vs. `102,47` Avg, 9-Darter):**
+   * *Treiber:* Kein Deciding Leg und keine überlebten Matchdarts – trotzdem ein All-Time-Classic durch **beidseitiges `102+`-Niveau**, einen **9-Darter beim Stand von 5:5** und maximales **Final-Prestige**.
+
+### B. Die 5 Säulen unseres Hybrid-Scores (`MEQS 0–100`)
+
+1. **Spannung & Match-Verlauf (35 %):**
+   * Ergebnis-Enge (`loser_legs / winner_legs`) & Decider-Bonus
+   * **Beide Spieler mit Matchdarts** (`+20` Punkte in der Säule) + Anzahl **überlebter Matchdarts**
+   * **Game Excitement Index (GEI):** Kumulierte Win-Probability-Swings $\sum |WP_l - WP_{l-1}|$ über den Leg-Verlauf, Führungswechsel & größtes aufgeholtes Comeback-Defizit
+2. **Leg-zu-Leg-Intensität (20 %):**
+   * **Dual-Double-Legs (%):** Anteil der Legs, in denen *beide* Spieler Darts auf Doppel hatten
+   * **Kopf-an-Kopf-Aufnahmen (%):** Anteil der Aufnahmen im Endbereich (`<= 300`), in denen beide innerhalb von `<= 60` Punkten liegen
+   * **3.-Dart-Checkouts (%):** Checkouts mit dem letzten Dart in der Hand (`darts_used = 3`)
+   * **Re-Break-Dichte:** Unmittelbare Breaks als Antwort auf ein Gegner-Break
+3. **Spielniveau & Crescendo (20 %):**
+   * **Parity-adjustierter Average:** $0{,}60 \cdot \min(\text{Avg}_1, \text{Avg}_2) + 0{,}40 \cdot \max(\text{Avg}_1, \text{Avg}_2)$ (verhindert, dass ein einseitiges `108 vs. 82` besser bewertet wird als `101 vs. 100`)
+   * **180er- & $\le 12$-Darter-Dichte pro Leg**
+   * **Crescendo-Effekt:** Average-Steigerung im letzten Match-Drittel gegenüber den ersten zwei Dritteln
+4. **Highlight-Momente & Clutch-Finishes (10 %):**
+   * **9-Darter-Bonus**, `100+` und `140+`-Checkouts (extra stark gewichtet, wenn der Gegner auf `<= 80` lauert oder im Decider) sowie **Back-to-Back-180er** (180 direkt mit 180 gekontert)
+5. **Wichtigkeit & Bühnen-Prestige (15 %, flexibel 0–30 % wählbar):**
+   * Kombination aus **Turnier-Prestige** (WM > Major/PL > European Tour > ProTour Floor) und **Turnier-Runde** (Finale > Halbfinale > Viertelfinale > Achtelfinale > frühe Runden).
+
+### C. Übersicht alternativer Score-Architekturen (im Dashboard live umschaltbar)
+
+| Modell | Mathematischer Aufbau | Stärke / Wann nutzen? | Schwäche |
+| :--- | :--- | :--- | :--- |
+| **1. 5-Säulen Hybrid-Score (Empfohlen)** | Gewichtete Summe aus allen 5 Säulen inkl. regulierbarem Prestige-Anteil | Erkennt sowohl Sudden-Death-Krimis (*Cullen–Humphries*) als auch hochklassige Major-Finals (*Littler–Humphries*) | Gewichte sind bewusst designt (Domain-Kalibrierung) |
+| **2. Pure On-Board Score (0 % Prestige)** | Nur Säulen 1–4, skaliert auf `0–100` | Findet versteckte Weltklasse-Krimis auf dem ProTour-Floor oder in Runde 1 | Ein Players-Championship-R1-Spiel kann vor einem WM-Halbfinale landen |
+| **3. Reiner Drama- / GEI-Krimi-Score** | Fokus auf Win-Probability-Swings ($\sum |WP_t - WP_{t-1}|$), Matchdarts & Leg-Enge | Ideal, wenn man reine Nervenkrimis & Comebacks unabhängig vom Average sucht | Ein chaotisches `84 vs. 83` mit 15 vergebenen Doppeln schlägt ein klinisches `106 vs. 103` |
+| **4. Multiplikativer Gatekeeper-Score** | Geometrisches Mittel $\sqrt{\text{Qualität} \times \text{Drama}} + \text{Highlights}$ | Erzwingt, dass **beides** gleichzeitig hoch sein muss (kein hoher Score ohne Top-Average *und* Spannung) | Bestraft legendäre 11:7-Qualitäts-Spektakel mit 9-Darter zu hart, wenn das Endergebnis nicht 11:10 war |
+| **5. Zukunfts-Option: Supervised ML / Fan-Voting-Modell** | Gradient Boosting / Logistische Regression trainiert auf Community-Ratings (z. B. YouTube-Engagement, Fan-Umfragen 1–10) | Lernt Gewichte empirisch aus echtem Zuschauer-Feedback | Benötigt gelabelten Trainingsdatensatz mit hunderten bewerteten Spielen |

@@ -15,6 +15,7 @@ from darts_stats.metrics.level_scaling import (
     performance_by_opponent_avg,
     performance_by_opponent_rank,
 )
+from darts_stats.metrics.match_excitement import rank_matches_by_excitement
 from darts_stats.metrics.open_data_insights import clutch_vs_normal_doubles
 from darts_stats.metrics.opponent_effect import opponent_over_underperformance
 from darts_stats.metrics.pressure_checkout import (
@@ -62,13 +63,22 @@ def run_pipeline(num_sim_matches: int = 600, seed: int = 42) -> dict[str, pl.Dat
             "stage1_opponent_over_under": opponent_over_underperformance(con, min_matches=5),
             "stage1_level_scaling_by_rank": rank_scaling_summary,
             "stage1_level_scaling_by_opp_avg": performance_by_opponent_avg(con, min_matches=5),
-            "stage2_functional_double": functional_double_rate(con, min_double_visits=20),
-            "stage2_pressure_summary": pressure_checkout_summary(con, min_pressure_visits=15),
+            "stage2_functional_double": functional_double_rate(con, min_double_visits=20, min_matches=5),
+            "stage2_pressure_summary": pressure_checkout_summary(con, min_pressure_visits=15, min_matches=5),
             "stage2_pressure_buckets": pressure_checkout_buckets(con, min_visits_per_bucket=10),
-            "stage2_punish_missed_double": punish_after_opponent_missed_double(con, min_punish_double_visits=10),
-            "stage2_transition_my_resilience": checkout_after_opponent_transition(con, min_shock_visits=5),
-            "stage2_transition_opp_shock": opponent_checkout_after_my_transition(con, min_induced_visits=5),
-            "stage2_transition_flow_architect": own_flow_checkout_and_setup_architect(con, min_flow_visits=5),
+            "stage2_punish_missed_double": punish_after_opponent_missed_double(
+                con, min_punish_double_visits=10, min_matches=5
+            ),
+            "stage2_transition_my_resilience": checkout_after_opponent_transition(
+                con, min_shock_visits=5, min_matches=5
+            ),
+            "stage2_transition_opp_shock": opponent_checkout_after_my_transition(
+                con, min_induced_visits=5, min_matches=5
+            ),
+            "stage2_transition_flow_architect": own_flow_checkout_and_setup_architect(
+                con, min_flow_visits=5, min_matches=5
+            ),
+            "stage2_match_excitement_ranking": rank_matches_by_excitement(con, limit=650),
         }
 
         for name, df in gold_tables.items():

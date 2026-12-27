@@ -12,6 +12,7 @@ from darts_stats.metrics.level_scaling import (
     performance_by_opponent_avg,
     performance_by_opponent_rank,
 )
+from darts_stats.metrics.match_excitement import rank_matches_by_excitement
 from darts_stats.metrics.match_rating import player_match_rating_v1
 from darts_stats.metrics.opponent_effect import opponent_over_underperformance
 from darts_stats.metrics.opponent_reaction import (
@@ -339,3 +340,63 @@ def test_level_scaling_and_finish_transitions() -> None:
     assert r_fl["flow_func_dbl_pct"] == pytest.approx(100.0)
     assert r_fl["prime_leave_architect_pct"] == pytest.approx(100.0)
     con.close()
+
+
+def test_match_excitement_ranks_major_thriller_above_floor_blowout() -> None:
+    con = duckdb.connect(":memory:")
+    con.execute(
+        """
+        CREATE TABLE matches (
+            match_id VARCHAR, match_date DATE, tournament VARCHAR, tournament_tier VARCHAR,
+            stage VARCHAR, stage_order INTEGER, is_televised BOOLEAN, is_major BOOLEAN,
+            data_source VARCHAR, format_legs INTEGER, winner_id VARCHAR,
+            player1_id VARCHAR, player1_name VARCHAR, player1_rank INTEGER,
+            player2_id VARCHAR, player2_name VARCHAR, player2_rank INTEGER,
+            player1_legs INTEGER, player2_legs INTEGER, player1_avg DOUBLE, player2_avg DOUBLE
+        );
+        INSERT INTO matches VALUES
+            ('THRILLER', DATE '2026-12-20', 'World Championship', 'Major', 'Semi-Final', 5, TRUE, TRUE, 'sim', 3, 'P1',
+             'P1', 'Littler', 1, 'P2', 'Humphries', 4, 2, 1, 104.5, 103.8),
+            ('BLOWOUT',  DATE '2026-03-10', 'Players Championship', 'ProTour / Floor', 'Last 64', 1, FALSE, FALSE, 'sim', 3, 'P1',
+             'P1', 'Littler', 1, 'P3', 'Quali', 60, 2, 0, 96.0, 81.0);
+
+        CREATE TABLE legs (
+            leg_id VARCHAR, match_id VARCHAR, leg_number INTEGER, starter_id VARCHAR,
+            winner_id VARCHAR, is_deciding_leg BOOLEAN, darts_thrown_winner INTEGER
+        );
+        INSERT INTO legs VALUES
+            ('TL1', 'THRILLER', 1, 'P1', 'P2', FALSE, 12),
+            ('TL2', 'THRILLER', 2, 'P2', 'P1', FALSE, 9),
+            ('TL3', 'THRILLER', 3, 'P1', 'P1', TRUE,  15),
+            ('BL1', 'BLOWOUT',  1, 'P1', 'P1', FALSE, 16),
+            ('BL2', 'BLOWOUT',  2, 'P3', 'P1', FALSE, 17);
+
+        CREATE TABLE visits (
+            visit_id VARCHAR, match_id VARCHAR, leg_id VARCHAR, leg_number INTEGER, visit_number INTEGER,
+            player_id VARCHAR, opponent_id VARCHAR, score_before INTEGER, points INTEGER, score_after INTEGER,
+            opp_score_before INTEGER, darts_used INTEGER, double_attempts INTEGER, is_checkout BOOLEAN,
+            is_deciding_leg BOOLEAN, opp_points_prev_visit INTEGER
+        );
+        INSERT INTO visits VALUES
+            -- Thriller Leg 1 & 2 & 3: Dual doubles, 9-darter, both match darts, 121 clutch finish on 3rd dart!
+            ('TV1', 'THRILLER', 'TL1', 1, 5, 'P1', 'P2', 40,  20, 20, 36,  3, 2, FALSE, FALSE, 140),
+            ('TV2', 'THRILLER', 'TL1', 1, 6, 'P2', 'P1', 36,  36,  0, 20,  3, 2, TRUE,  FALSE, 20),
+            ('TV3', 'THRILLER', 'TL2', 2, 5, 'P1', 'P2', 141,141,  0, 40,  3, 1, TRUE,  FALSE, 180),
+            ('TV4', 'THRILLER', 'TL3', 3, 5, 'P2', 'P1', 32,  16, 16, 121, 3, 2, FALSE, TRUE,  140),
+            ('TV5', 'THRILLER', 'TL3', 3, 6, 'P1', 'P2', 121,121,  0, 16,  3, 1, TRUE,  TRUE,  16),
+            -- Blowout: Einseitig, kein Gegner-Doppel, weite Abstaende
+            ('BV1', 'BLOWOUT',  'BL1', 1, 6, 'P1', 'P3', 40,  40,  0, 240, 1, 1, TRUE,  FALSE, 45),
+            ('BV2', 'BLOWOUT',  'BL2', 2, 6, 'P1', 'P3', 32,  32,  0, 210, 1, 1, TRUE,  FALSE, 41);
+        """
+    )
+    df = rank_matches_by_excitement(con)
+    con.close()
+    assert len(df) == 2
+    top = df.row(0, named=True)
+    bot = df.row(1, named=True)
+    assert top["match_id"] == "THRILLER"
+    assert top["both_had_match_darts"] is True
+    assert top["nine_darters"] == 1
+    assert top["match_score"] > 80.0
+    assert bot["match_score"] < 40.0
+    assert top["score_pure_onboard"] > bot["score_pure_onboard"] + 40.0

@@ -25,6 +25,7 @@ from darts_stats.metrics.level_scaling import (
     performance_by_opponent_rank,
     real_pdc_woe_by_opponent_rank,
 )
+from darts_stats.metrics.match_excitement import rank_matches_by_excitement
 from darts_stats.metrics.match_rating import player_match_rating_v1
 from darts_stats.metrics.open_data_insights import favorite_doubles_profile
 from darts_stats.metrics.opponent_effect import opponent_over_underperformance
@@ -513,21 +514,346 @@ def main() -> None:
     st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
 
     # -------------------------------------------------------------------------
-    # 9 KLARE TABS OHNE EMOJIS (CHAMPION-DNA + ALLE BESTEHENDEN & NEUEN TABS)
+    # 10 KLARE TABS OHNE EMOJIS (MATCH-RANKING + CHAMPION-DNA + ALLE WEITEREN TABS)
     # -------------------------------------------------------------------------
-    tab_dna, tab1, tab2, tab_lvl, tab3, tab4, tab_trans, tab5, tab6 = st.tabs(
+    tab_mrank, tab_dna, tab1, tab2, tab_lvl, tab3, tab4, tab_trans, tab5, tab6 = st.tabs(
         [
+            "Match-Ranking (Excitement)",
             "Champion-DNA",
             "Match Rating v1",
             "Gegner-Effekt",
-            "Level-Scaling (vs. Rang & Avg)",
+            "Level-Scaling",
             "Druck-Swing & Functional",
             "Punish (Doppelfehler)",
-            "Finish-Uebergang & Setup-Schock",
+            "Finish-Uebergang",
             "Gegner-Aufnahmen & Tilt",
             "Echte PDC Open Data",
         ]
     )
+
+    # =========================================================================
+    # TAB MATCH-RANKING: MATCH ENTERTAINMENT & QUALITY SCORE (MEQS 0-100)
+    # =========================================================================
+    with tab_mrank:
+        section_header(
+            "Stufe 2 • Match Entertainment & Quality Score (MEQS 0–100)",
+            "Match-Ranking: Die besten & spannendsten Spiele",
+            "Bewertet jedes Spiel aus 18 Telemetrie-Features in 5 Saeulen: Verlauf & Matchdarts, Leg-Intensitaet, Spielniveau & Crescendo, Highlights sowie Buehnen-Prestige.",
+            """
+            **Wie funktioniert der Match Entertainment & Quality Score (MEQS 0–100)?**
+            1. **Spannung & Match-Verlauf (35 %):** Ergebnis-Enge, Deciding Leg/Tie-Break, **beide Spieler mit Matchdarts / ueberlebte Matchdarts**, Fuehrungswechsel, Comeback-Tiefe und kumulierte **Win-Probability-Swings (Game Excitement Index / GEI)**.
+            2. **Leg-zu-Leg-Intensitaet (20 %):** **Dual-Double-Legs (%)** (beide werfen im selben Leg auf Doppel), **Kopf-an-Kopf-Aufnahmen (%)** (`<= 60` Punkte Abstand im Endbereich), **3.-Dart-Checkouts (%)** (Checkout mit dem letzten Dart in der Hand) und **Re-Breaks**.
+            3. **Spielniveau & Crescendo (20 %):** **Parity-adjustierter Average** (`0,6 * min(Avg) + 0,4 * max(Avg)` – belohnt beidseitige Weltklasse statt einseitiger 108:82-Blowouts), 180er/12-Darter-Dichte und **Crescendo-Effekt** (Steigerung des Niveaus im letzten Match-Drittel wie bei *Doets vs. Smith*).
+            4. **Highlight-Momente & Clutch-Finishes (10 %):** **9-Darter**, `100+` und `140+`-Checkouts (extra gewichtet, wenn der Gegner schon auf Finish wartet oder im Decider) sowie **Back-to-Back-180er**.
+            5. **Wichtigkeit & Buehnen-Prestige (15 %, flexibel einstellbar):** Turnier-Tier (WM > Major > Premier League > European Tour > ProTour Floor) + Runde (Finale bis Runde 1).
+            """,
+        )
+
+        # Lokale Filterleiste fuer Turnier, Runde, Spieler, Score-Architektur & Prestige-Gewicht
+        f_col1, f_col2, f_col3, f_col4 = st.columns([1.25, 1.1, 1.25, 1.4])
+        avail_tournaments = ["Alle"] + query_pl(
+            con, "SELECT DISTINCT tournament FROM matches ORDER BY tournament"
+        )["tournament"].to_list()
+        avail_stages = ["Alle", "Final", "Semi-Final", "Quarter-Final", "Last 16", "Last 32", "Last 64"]
+
+        with f_col1:
+            mr_tour_filter = st.selectbox("Turnier filtern:", options=avail_tournaments, index=0)
+        with f_col2:
+            mr_stage_filter = st.selectbox("Runde filtern:", options=avail_stages, index=0)
+        with f_col3:
+            mr_player_filter = st.selectbox(
+                "Beteiligter Spieler:", options=["Alle"] + all_s2_players, index=0
+            )
+        with f_col4:
+            score_model_map = {
+                "5-Saeulen Hybrid-Score (Empfohlen)": "match_score",
+                "Pure On-Board Score (0 % Prestige)": "score_pure_onboard",
+                "Drama / Krimi-GEI Score": "score_drama_krimi",
+                "Multiplikativer Gatekeeper-Score": "score_multiplicative",
+            }
+            chosen_model_label = st.selectbox(
+                "Score-Architektur:", options=list(score_model_map.keys()), index=0
+            )
+            active_score_col = score_model_map[chosen_model_label]
+
+        opt_c1, opt_c2 = st.columns([1.5, 2.0])
+        with opt_c1:
+            prestige_pct = st.slider(
+                "Prestige-Gewichtung im Hybrid-Score (%)",
+                min_value=0,
+                max_value=30,
+                value=15,
+                step=5,
+                help="Steuert, wie stark Turniergroesse (z. B. WM) und Runde (z. B. Finale) in den Hybrid-Score einfliessen.",
+            )
+        with opt_c2:
+            inc_bench = st.checkbox(
+                "Historische Referenz-Klassiker als Benchmark einblenden (Doets-Smith, Humphries-Cullen, Littler-Humphries)",
+                value=True,
+            )
+
+        df_mrank = rank_matches_by_excitement(
+            con,
+            tournament_scope=tournament_scope,
+            tournament_name=mr_tour_filter,
+            stage_filter=mr_stage_filter,
+            player_filter=mr_player_filter,
+            include_benchmarks=inc_bench,
+            prestige_weight=prestige_pct / 100.0,
+            limit=250,
+        ).sort(active_score_col, descending=True)
+
+        if len(df_mrank) == 0:
+            st.info("Keine Spiele fuer diese Filterkombination gefunden.")
+        else:
+            # --- 1. ANKLICKBARE MATCH-RANKING-LISTE ---
+            st.markdown(
+                '<div class="section-kicker">Interaktive Rangliste • Zeile anklicken fuer Detail-Stats</div>'
+                '<div class="section-title">Gefilterte Match-Liste (Klick auf ein Spiel oeffnet die Detail-Analyse)</div>',
+                unsafe_allow_html=True,
+            )
+
+            df_list_view = (
+                df_mrank.with_row_index("Rang", offset=1)
+                .select(
+                    [
+                        "Rang",
+                        pl.col(active_score_col).alias("Score"),
+                        pl.col("tournament").alias("Turnier"),
+                        pl.col("stage").alias("Runde"),
+                        pl.col("match_label").alias("Match"),
+                        pl.col("player1_avg").alias("Avg 1"),
+                        pl.col("player2_avg").alias("Avg 2"),
+                        pl.col("both_had_match_darts").alias("Beide Matchdarts"),
+                        pl.col("dual_double_leg_pct").alias("Dual-Doppel %"),
+                        pl.col("third_dart_checkout_pct").alias("3.-Dart-CO %"),
+                        pl.col("clutch_ton_checkouts").alias("Clutch 100+"),
+                        pl.col("nine_darters").alias("9-Darter"),
+                    ]
+                )
+            )
+
+            selection = st.dataframe(
+                df_list_view.to_pandas(),
+                width="stretch",
+                hide_index=True,
+                height=340,
+                on_select="rerun",
+                selection_mode="single-row",
+                key="match_ranking_table",
+            )
+
+            selected_rows = selection.selection.rows if selection and selection.selection else []
+            selected_idx = selected_rows[0] if selected_rows else 0
+            if selected_idx >= len(df_mrank):
+                selected_idx = 0
+            focus_r = df_mrank.row(selected_idx, named=True)
+
+            st.divider()
+
+            # --- 2. MATCH-DETAIL-INSPECTOR FUER DAS ANGEKLICKTE SPIEL ---
+            section_header(
+                f"Detail-Analyse • Rang #{selected_idx + 1} • {focus_r['tournament']} ({focus_r['stage']})",
+                f"{focus_r['match_label']}  —  Score: {focus_r[active_score_col]:.1f} / 100",
+                f"Averages: {focus_r['player1_name']} {focus_r['player1_avg']:.2f} vs. {focus_r['player2_name']} {focus_r['player2_avg']:.2f} "
+                f"(Parity-Avg: {focus_r['parity_adj_avg']:.2f} | Datum: {focus_r['match_date']})",
+                """
+                Zeigt fuer das in der Liste angeklickte Spiel alle Detail-Kennzahlen, die **5-Saeulen-DNA**
+                (`Spannung & Verlauf`, `Leg-Intensitaet`, `Niveau & Crescendo`, `Highlights & Clutch`, `Buehnen-Prestige`)
+                sowie die **Leg-fuer-Leg-Spannungskurve** (Verlauf der In-Match-Siegwahrscheinlichkeit).
+                """,
+            )
+
+            # Detail-KPI-Leiste fuer das angeklickte Spiel
+            dk1, dk2, dk3, dk4, dk5, dk6 = st.columns(6)
+            dk1.metric("Match Score", f"{focus_r[active_score_col]:.1f} / 100", f"On-Board: {focus_r['score_pure_onboard']:.1f}")
+            dk2.metric(
+                "Matchdarts",
+                f"Beide ({focus_r['survived_match_darts']} ueberlebt)" if focus_r["both_had_match_darts"] else "Einseitig",
+                f"Comeback: {focus_r['max_comeback_deficit']} Legs",
+            )
+            dk3.metric("Dual-Double-Legs", f"{focus_r['dual_double_leg_pct']:.1f} %", f"Kopf-an-Kopf: {focus_r['neck_and_neck_pct']:.1f} %")
+            dk4.metric("3.-Dart-Checkouts", f"{focus_r['third_dart_checkout_pct']:.1f} %", f"GEI-Swing: {focus_r['norm_wp_gei']:.2f}")
+            dk5.metric(
+                "100+ Finishes",
+                f"{focus_r['ton_plus_checkouts']} ({focus_r['clutch_ton_checkouts']} Clutch)",
+                f"Max CO: {focus_r['highest_checkout']}",
+            )
+            dk6.metric(
+                "180er & Crescendo",
+                f"{focus_r['total_180s']}x 180",
+                f"Endphase: {focus_r['crescendo_avg_delta']:+.1f} Avg",
+            )
+
+            c_mrad, c_mwp = st.columns([1.0, 1.3], gap="large")
+            with c_mrad:
+                m_cats = [
+                    "Spannung & Verlauf",
+                    "Leg-Intensitaet",
+                    "Niveau & Crescendo",
+                    "Highlights & Clutch",
+                    "Buehnen-Prestige",
+                ]
+                vals = [
+                    focus_r["pillar_suspense"],
+                    focus_r["pillar_leg_drama"],
+                    focus_r["pillar_quality"],
+                    focus_r["pillar_highlights"],
+                    focus_r["pillar_prestige"],
+                ]
+                fig_mrad = go.Figure()
+                fig_mrad.add_trace(
+                    go.Scatterpolar(
+                        r=vals + [vals[0]],
+                        theta=m_cats + [m_cats[0]],
+                        fill="toself",
+                        line={"color": "#60A5FA", "width": 2.5},
+                        name=focus_r["match_label"],
+                    )
+                )
+                fig_mrad.update_layout(
+                    title="5-Saeulen-Profil des gewaehlten Spiels",
+                    polar={
+                        "bgcolor": "rgba(7, 11, 20, 0.72)",
+                        "radialaxis": {"visible": True, "range": [0, 100], "gridcolor": "rgba(96, 165, 250, 0.18)"},
+                        "angularaxis": {"gridcolor": "rgba(96, 165, 250, 0.18)"},
+                    },
+                )
+                st.plotly_chart(style_fig(fig_mrad, height=390), width="stretch")
+
+            with c_mwp:
+                # Leg-fuer-Leg Win-Probability-Kurve des angeklickten Spiels
+                df_leg_curve = query_pl(
+                    con,
+                    """
+                    WITH tl AS (
+                        SELECT
+                            l.leg_number,
+                            l.darts_thrown_winner,
+                            CASE WHEN l.winner_id = m.player1_id THEN m.player1_name ELSE m.player2_name END AS leg_winner,
+                            SUM(CASE WHEN l.winner_id = m.player1_id THEN 1 ELSE 0 END)
+                                OVER (ORDER BY l.leg_number ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS p1_legs,
+                            SUM(CASE WHEN l.winner_id = m.player2_id THEN 1 ELSE 0 END)
+                                OVER (ORDER BY l.leg_number ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS p2_legs,
+                            GREATEST(m.player1_legs, m.player2_legs) AS target_legs
+                        FROM legs l
+                        JOIN matches m ON l.match_id = m.match_id
+                        WHERE l.match_id = ?
+                        ORDER BY l.leg_number
+                    )
+                    SELECT
+                        leg_number,
+                        p1_legs,
+                        p2_legs,
+                        leg_winner,
+                        darts_thrown_winner,
+                        CAST(p1_legs AS VARCHAR) || ':' || CAST(p2_legs AS VARCHAR) AS score_str,
+                        ROUND(
+                            100.0 / (
+                                1.0 + EXP(
+                                    -1.35 * (p1_legs - p2_legs)
+                                    / SQRT(GREATEST(1.0, target_legs * 2.0 - (p1_legs + p2_legs)))
+                                )
+                            ),
+                            1
+                        ) AS p1_win_prob_pct
+                    FROM tl
+                    """,
+                    [focus_r["match_id"]],
+                )
+                if len(df_leg_curve) > 0:
+                    fig_wp = px.line(
+                        df_leg_curve.to_pandas(),
+                        x="leg_number",
+                        y="p1_win_prob_pct",
+                        markers=True,
+                        title=f"Spannungskurve: Siegwahrscheinlichkeit {focus_r['player1_name']} (%) pro Leg",
+                        labels={"leg_number": "Leg", "p1_win_prob_pct": f"Win-Prob {focus_r['player1_name']} (%)"},
+                        hover_data=["score_str", "leg_winner", "darts_thrown_winner"],
+                    )
+                    fig_wp.update_traces(line={"color": "#38BDF8", "width": 2.5}, marker={"size": 7})
+                    fig_wp.add_hline(y=50, line_dash="dash", line_color="#64748B")
+                    fig_wp.update_yaxes(range=[0, 100])
+                    st.plotly_chart(style_fig(fig_wp, height=390), width="stretch")
+
+            st.divider()
+
+            # --- 3. TOP-20 BALKEN-RANKING & ARCHETYPEN-QUADRANT ---
+            df_top_m = df_mrank.head(20).with_columns(
+                (
+                    pl.col("tournament")
+                    + " ("
+                    + pl.col("stage")
+                    + ") • "
+                    + pl.col("match_label")
+                ).alias("display_match")
+            )
+
+            fig_mlead = px.bar(
+                df_top_m.to_pandas(),
+                x=active_score_col,
+                y="display_match",
+                orientation="h",
+                color="tournament_tier",
+                color_discrete_map={
+                    "Major": "#60A5FA",
+                    "European Tour": "#34D399",
+                    "ProTour / Floor": "#64748B",
+                },
+                text=active_score_col,
+                title=f"Top 20 Spiele nach {chosen_model_label}",
+                labels={
+                    active_score_col: "Match Score (0–100)",
+                    "display_match": "",
+                    "tournament_tier": "Kategorie",
+                },
+                hover_data=[
+                    "player1_avg",
+                    "player2_avg",
+                    "both_had_match_darts",
+                    "survived_match_darts",
+                    "dual_double_leg_pct",
+                    "third_dart_checkout_pct",
+                    "clutch_ton_checkouts",
+                    "nine_darters",
+                    "crescendo_avg_delta",
+                ],
+            )
+            fig_mlead.update_layout(yaxis={"categoryorder": "total ascending"})
+            st.plotly_chart(style_fig(fig_mlead, height=540), width="stretch")
+
+            # --- Quadranten-Matrix: Spielniveau vs. Drama ---
+            df_quad = df_mrank.head(120).with_columns(
+                (0.65 * pl.col("pillar_suspense") + 0.35 * pl.col("pillar_leg_drama"))
+                .round(1)
+                .alias("combined_drama")
+            )
+            fig_mquad = px.scatter(
+                df_quad.to_pandas(),
+                x="pillar_quality",
+                y="combined_drama",
+                size=active_score_col,
+                color="tournament_tier",
+                color_discrete_map={
+                    "Major": "#60A5FA",
+                    "European Tour": "#34D399",
+                    "ProTour / Floor": "#64748B",
+                },
+                hover_name="match_label",
+                title="Match-Archetypen: Spielniveau & Crescendo (X) vs. Spannung & Leg-Intensitaet (Y)",
+                labels={
+                    "pillar_quality": "Spielniveau & Crescendo (0–100)",
+                    "combined_drama": "Spannung & Leg-Intensitaet (0–100)",
+                    "tournament_tier": "Kategorie",
+                },
+                hover_data=["tournament", "stage", "player1_avg", "player2_avg", "both_had_match_darts", active_score_col],
+            )
+            fig_mquad.add_vline(x=55, line_dash="dash", line_color="#475569")
+            fig_mquad.add_hline(y=55, line_dash="dash", line_color="#475569")
+            st.plotly_chart(style_fig(fig_mquad, height=460), width="stretch")
+
+            with st.expander("Alle Roh-Features & alle 4 Score-Modelle (Export-Ansicht)", expanded=False):
+                st.dataframe(df_mrank.to_pandas(), width="stretch", hide_index=True)
 
     # =========================================================================
     # TAB 0: CHAMPION-DNA (WARUM TOP-SPIELER GEWINNEN – 100 % ECHTE PDC-DATEN)
