@@ -261,3 +261,45 @@ Ein Vergleich dreier legendärer, aber völlig unterschiedlich strukturierter PD
 | **3. Reiner Drama- / GEI-Krimi-Score** | Fokus auf Win-Probability-Swings ($\sum |WP_t - WP_{t-1}|$), Matchdarts & Leg-Enge | Ideal, wenn man reine Nervenkrimis & Comebacks unabhängig vom Average sucht | Ein chaotisches `84 vs. 83` mit 15 vergebenen Doppeln schlägt ein klinisches `106 vs. 103` |
 | **4. Multiplikativer Gatekeeper-Score** | Geometrisches Mittel $\sqrt{\text{Qualität} \times \text{Drama}} + \text{Highlights}$ | Erzwingt, dass **beides** gleichzeitig hoch sein muss (kein hoher Score ohne Top-Average *und* Spannung) | Bestraft legendäre 11:7-Qualitäts-Spektakel mit 9-Darter zu hart, wenn das Endergebnis nicht 11:10 war |
 | **5. Zukunfts-Option: Supervised ML / Fan-Voting-Modell** | Gradient Boosting / Logistische Regression trainiert auf Community-Ratings (z. B. YouTube-Engagement, Fan-Umfragen 1–10) | Lernt Gewichte empirisch aus echtem Zuschauer-Feedback | Benötigt gelabelten Trainingsdatensatz mit hunderten bewerteten Spielen |
+
+
+---
+
+## 9. Strategie: Vom Post-Match-Ranking zum Live-Match-Ranking (`LMEI`)
+
+### A. Warum der Post-Match-Score live NICHT 1:1 funktioniert
+
+Einige der stärksten Features unseres Post-Match-Scores (`MEQS`) setzen voraus, dass das Endergebnis feststeht – sie brechen während eines laufenden Spiels logisch weg:
+
+| Post-Match-Feature | Problem im Live-Betrieb | Lösung im Live-Modell (`LMEI`) |
+| :--- | :--- | :--- |
+| **`closeness_ratio` & `is_decider_finish`** | Bei `2:2` in einem First-to-11 ist der Stand eng, aber noch kein Krimi. | Ersetzen durch **Current Leverage ($LI$)** und **Expected Remaining Closeness** (wie wahrscheinlich ist ein Decider ab dem aktuellen Stand?). |
+| **`survived_match_darts` & `max_comeback_deficit`** | Solange kein Sieger feststeht, weiß man nicht, ob ein Rückstand *aufgeholt* oder Matchdarts *überlebt* wurden. | Ersetzen durch **Active Comeback Tension** (Spieler hat gerade 3+ Legs in Folge aus Rückstand aufgeholt) und **Live Match-Dart Alert** (aktuell 1 Leg vor Sieg + im Finishbereich!). |
+| **`crescendo_avg_delta` (Letztes Drittel)** | Man kennt die Gesamtlänge des Spiels noch nicht. | Ersetzen durch **Rolling Momentum (`Letzte 3 Legs Avg` minus `Match-Avg bisher`)**. |
+| **Kumulierter `GEI` ($\sum |WP_l - WP_{l-1}|$)** | Wächst mit der Spieldauer – Leg 18 schlägt immer Leg 5. | Normieren als **GEI pro bisherigem Leg** + **Bayesian Shrinkage** in den ersten 3 Legs (zieht frühe Extremwerte sanft Richtung 50, damit ein einzelner 11-Darter in Leg 1 nicht sofort `99/100` auslöst). |
+
+### B. Die 2-Komponenten-Architektur für ein echtes Live-Ranking
+
+Ein gutes Live-Ranking beantwortet eine andere Frage als ein Post-Match-Ranking – nämlich: **„Welches laufende Spiel muss ich JETZT SOFORT einschalten?“**
+
+$$\text{Live Watch-Now Score} = 0{,}45 \cdot \underbrace{\text{Running Quality \& Drama}}_{\text{Was bisher geschah (pro Leg normiert)}} + 0{,}35 \cdot \underbrace{\text{Live Leverage \& Urgency}}_{\text{Was JETZT GERADE auf dem Spiel steht}} + 0{,}20 \cdot \text{Prestige}$$
+
+1. **Komponente 1 – `Running Quality & Drama (0–100)` (kontinuierlich aktualisiert nach jeder Aufnahme):**
+   * Laufender Parity-Average, laufende Dual-Double-Leg-Quote, laufende 180er/Leg, laufendes Rolling-Momentum (letzte 3 Legs) und Highlights (9-Darter / 170er / 100+ Clutch-Finishes), gedämpft über einen **Sample-Weight-Faktor** $\alpha = \frac{L}{L + 3}$ in der Frühphase.
+2. **Komponente 2 – `Live Leverage & Urgency (0–100)` (der echte Live-Gamechanger!):**
+   * **Leg-Leverage ($LI$):** Wie stark verschiebt *genau das laufende Leg* die Match-Siegwahrscheinlichkeit?
+     $$LI = |WP(\text{P1 gewinnt aktuelles Leg}) - WP(\text{P2 gewinnt aktuelles Leg})|$$
+     Bei `0:0` im First-to-11 ist $LI$ klein; bei `9:9` oder im Entscheidungssatz explodiert $LI$ auf das Maximum!
+   * **Echtzeit-Doppel-Alarm:** Stehen gerade **beide Spieler unter 100 Punkten** oder wirft jemand **jetzt gerade auf Matchdarts**? → Sofortiger Urgency-Boost (`+25` Punkte).
+   * **Upset-Spannung:** Führt gerade ein klarer Außenseiter gegen einen Top-8-Spieler in der Schlussphase?
+
+### C. Technische Umsetzung für Live-Updates (Stufenplan)
+
+1. **Daten-Feed (Ingestion):**
+   * **Profi-Matches (PDC):** Offizieller Live-Feed (Sportradar Push / DartConnect Live-Payloads bei ProTour-Boards) oder Polling alle `3–5 Sekunden` per Python `asyncio`.
+   * **Eigene / Online-Liga-Matches:** **Autodarts** oder **Scolia Webhooks** (liefern jeden Dart in Echtzeit kostenlos!).
+2. **State-Engine (Latenz `< 5 ms`):**
+   * Hält für jedes aktive Match den aktuellen Leg-Zustand (`p1_legs`, `p2_legs`, `score_p1`, `score_p2`, `running_gei`, `last_3_legs_avg`) im Arbeitsspeicher (Python + DuckDB In-Memory / Redis) und berechnet nach jeder Aufnahme den neuen `Live Watch-Now Score`.
+3. **Frontend & „Jetzt einschalten!“-Alerts:**
+   * In unserem Streamlit-Dashboard direkt über **`@st.fragment(run_every="5s")`** realisierbar (aktualisiert nur die Live-Tabelle alle 5 Sekunden ohne kompletten Page-Reload).
+   * Optional: Automatische **Discord-/Telegram-Benachrichtigung**, sobald ein laufendes Spiel `Live Score >= 82` oder `Active Match Darts` erreicht.

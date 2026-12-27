@@ -549,13 +549,23 @@ def main() -> None:
             """,
         )
 
-        # Lokale Filterleiste fuer Turnier, Runde, Spieler, Score-Architektur & Prestige-Gewicht
-        f_col1, f_col2, f_col3, f_col4 = st.columns([1.25, 1.1, 1.25, 1.4])
+        # Lokale Filterleiste fuer Jahr, Turnier, Runde, Spieler, Score-Architektur & Prestige-Gewicht
+        f_col0, f_col1, f_col2, f_col3, f_col4 = st.columns([0.9, 1.2, 1.0, 1.15, 1.35])
+        avail_match_years: list[str | int] = ["Alle Jahre"] + [
+            int(y)
+            for y in query_pl(
+                con,
+                "SELECT DISTINCT CAST(EXTRACT(YEAR FROM match_date) AS INTEGER) AS yr FROM matches ORDER BY yr DESC",
+            )["yr"].to_list()
+        ]
         avail_tournaments = ["Alle"] + query_pl(
             con, "SELECT DISTINCT tournament FROM matches ORDER BY tournament"
         )["tournament"].to_list()
         avail_stages = ["Alle", "Final", "Semi-Final", "Quarter-Final", "Last 16", "Last 32", "Last 64"]
 
+        with f_col0:
+            mr_year_opt = st.selectbox("Jahr:", options=avail_match_years, index=0)
+            mr_year_filter: int | None = None if mr_year_opt == "Alle Jahre" else int(mr_year_opt)
         with f_col1:
             mr_tour_filter = st.selectbox("Turnier filtern:", options=avail_tournaments, index=0)
         with f_col2:
@@ -595,30 +605,56 @@ def main() -> None:
         df_mrank = rank_matches_by_excitement(
             con,
             tournament_scope=tournament_scope,
+            year=mr_year_filter,
             tournament_name=mr_tour_filter,
             stage_filter=mr_stage_filter,
             player_filter=mr_player_filter,
             include_benchmarks=inc_bench,
             prestige_weight=prestige_pct / 100.0,
             limit=250,
-        ).sort(active_score_col, descending=True)
+        ).with_columns(
+            pl.when(pl.col(active_score_col) >= 80)
+            .then(pl.lit("All-Time Classic"))
+            .when(pl.col(active_score_col) >= 70)
+            .then(pl.lit("Top-Match"))
+            .when(pl.col(active_score_col) >= 58)
+            .then(pl.lit("Sehenswert"))
+            .when(pl.col(active_score_col) >= 45)
+            .then(pl.lit("Solide"))
+            .otherwise(pl.lit("Einseitig"))
+            .alias("bewertung_tier")
+        )
 
-        if len(df_mrank) == 0:
+        # Umschalter: Letzte Spiele (chronologisch) vs. Bestenliste (Score)
+        list_sort_mode = st.radio(
+            "Sortierung der Match-Liste:",
+            options=["Letzte Spiele (Neueste zuerst)", "Bestenliste (Hoechster Score zuerst)"],
+            index=0,
+            horizontal=True,
+        )
+        if list_sort_mode.startswith("Letzte"):
+            df_mrank_display = df_mrank.sort(["match_date", active_score_col], descending=[True, True])
+        else:
+            df_mrank_display = df_mrank.sort(active_score_col, descending=True)
+
+        if len(df_mrank_display) == 0:
             st.info("Keine Spiele fuer diese Filterkombination gefunden.")
         else:
-            # --- 1. ANKLICKBARE MATCH-RANKING-LISTE ---
+            # --- 1. ANKLICKBARE MATCH-LISTE (LETZTE SPIELE ODER BESTENLISTE) ---
             st.markdown(
-                '<div class="section-kicker">Interaktive Rangliste • Zeile anklicken fuer Detail-Stats</div>'
-                '<div class="section-title">Gefilterte Match-Liste (Klick auf ein Spiel oeffnet die Detail-Analyse)</div>',
+                '<div class="section-kicker">Interaktive Match-Uebersicht • Zeile anklicken fuer Detail-Stats</div>'
+                f'<div class="section-title">{list_sort_mode}</div>',
                 unsafe_allow_html=True,
             )
 
             df_list_view = (
-                df_mrank.with_row_index("Rang", offset=1)
+                df_mrank_display.with_row_index("#", offset=1)
                 .select(
                     [
-                        "Rang",
+                        "#",
+                        pl.col("match_date").alias("Datum"),
                         pl.col(active_score_col).alias("Score"),
+                        pl.col("bewertung_tier").alias("Einstufung"),
                         pl.col("tournament").alias("Turnier"),
                         pl.col("stage").alias("Runde"),
                         pl.col("match_label").alias("Match"),
@@ -626,9 +662,7 @@ def main() -> None:
                         pl.col("player2_avg").alias("Avg 2"),
                         pl.col("both_had_match_darts").alias("Beide Matchdarts"),
                         pl.col("dual_double_leg_pct").alias("Dual-Doppel %"),
-                        pl.col("third_dart_checkout_pct").alias("3.-Dart-CO %"),
                         pl.col("clutch_ton_checkouts").alias("Clutch 100+"),
-                        pl.col("nine_darters").alias("9-Darter"),
                     ]
                 )
             )
@@ -645,9 +679,9 @@ def main() -> None:
 
             selected_rows = selection.selection.rows if selection and selection.selection else []
             selected_idx = selected_rows[0] if selected_rows else 0
-            if selected_idx >= len(df_mrank):
+            if selected_idx >= len(df_mrank_display):
                 selected_idx = 0
-            focus_r = df_mrank.row(selected_idx, named=True)
+            focus_r = df_mrank_display.row(selected_idx, named=True)
 
             st.divider()
 
@@ -779,7 +813,7 @@ def main() -> None:
             st.divider()
 
             # --- 3. TOP-20 BALKEN-RANKING & ARCHETYPEN-QUADRANT ---
-            df_top_m = df_mrank.head(20).with_columns(
+            df_top_m = df_mrank.sort(active_score_col, descending=True).head(20).with_columns(
                 (
                     pl.col("tournament")
                     + " ("
@@ -853,7 +887,67 @@ def main() -> None:
             st.plotly_chart(style_fig(fig_mquad, height=460), width="stretch")
 
             with st.expander("Alle Roh-Features & alle 4 Score-Modelle (Export-Ansicht)", expanded=False):
-                st.dataframe(df_mrank.to_pandas(), width="stretch", hide_index=True)
+                st.dataframe(df_mrank_display.to_pandas(), width="stretch", hide_index=True)
+
+        st.divider()
+
+        # --- 4. SCHNELL-BEWERTUNG FUER EIN GERADE BEENDETES TV-SPIEL (Z. B. WATTIMENA VS. GAWLAS) ---
+        with st.expander("Gerade beendetes Spiel sofort bewerten (Schnell-Rechner fuer TV-Eckdaten)", expanded=False):
+            st.caption(
+                "Wenn gerade ein Spiel im TV zu Ende gegangen ist (z. B. WM: Wattimena vs. Gawlas) und noch kein "
+                "Visit-Export vorliegt, kannst du hier die Match-Eckdaten eingeben und sofort den MEQS-Score berechnen."
+            )
+            q1, q2, q3, q4 = st.columns(4)
+            with q1:
+                qm_tour = st.selectbox(
+                    "Turnier",
+                    ["World Championship", "Premier League", "Major (sonstige)", "European Tour", "ProTour / Floor"],
+                    index=0,
+                    key="qm_tour",
+                )
+                qm_stage = st.selectbox(
+                    "Runde",
+                    ["Final", "Semi-Final", "Quarter-Final", "Last 16", "Last 32", "Last 64"],
+                    index=4,
+                    key="qm_stage",
+                )
+            with q2:
+                qm_p1 = st.text_input("Spieler 1", value="Jermaine Wattimena", key="qm_p1")
+                qm_p2 = st.text_input("Spieler 2", value="Adam Gawlas", key="qm_p2")
+            with q3:
+                qm_s1 = st.number_input("Saetze/Legs Spieler 1", min_value=0, max_value=30, value=4, key="qm_s1")
+                qm_s2 = st.number_input("Saetze/Legs Spieler 2", min_value=0, max_value=30, value=2, key="qm_s2")
+                qm_avg1 = st.number_input("Average Spieler 1", min_value=60.0, max_value=125.0, value=93.5, step=0.1, key="qm_a1")
+                qm_avg2 = st.number_input("Average Spieler 2", min_value=60.0, max_value=125.0, value=90.8, step=0.1, key="qm_a2")
+            with q4:
+                qm_both_md = st.checkbox("Beide hatten Matchdarts?", value=False, key="qm_bmd")
+                qm_tons = st.number_input("100+ Checkouts gesamt", min_value=0, max_value=15, value=2, key="qm_tons")
+                qm_180s = st.number_input("180er gesamt", min_value=0, max_value=45, value=9, key="qm_180")
+                qm_9d = st.checkbox("9-Darter im Match?", value=False, key="qm_9d")
+
+            w_s, l_s = max(qm_s1, qm_s2), min(qm_s1, qm_s2)
+            closeness_q = max(0.0, min(1.0, 1.0 - (w_s - l_s - 1) / max(1.0, w_s - 1)))
+            p_susp = min(
+                100.0,
+                42.0 * (closeness_q**1.5)
+                + (16.0 if (w_s - l_s) == 1 else 0.0)
+                + (26.0 if qm_both_md else 0.0)
+                + 14.0 * closeness_q,
+            )
+            p_avg = 0.6 * min(qm_avg1, qm_avg2) + 0.4 * max(qm_avg1, qm_avg2)
+            p_qual = min(100.0, max(0.0, (p_avg - 83.0) / 19.5 * 80.0 + min(20.0, qm_180s * 1.4)))
+            p_high = min(100.0, (55.0 if qm_9d else 0.0) + min(45.0, qm_tons * 12.0))
+            tour_pts = {"World Championship": 65.0, "Premier League": 54.0, "Major (sonstige)": 52.0, "European Tour": 35.0, "ProTour / Floor": 14.0}[qm_tour]
+            stage_pts = {"Final": 35.0, "Semi-Final": 27.0, "Quarter-Final": 20.0, "Last 16": 14.0, "Last 32": 8.0, "Last 64": 4.0}[qm_stage]
+            p_pres = min(100.0, tour_pts + stage_pts)
+            q_score = round(0.42 * p_susp + 0.30 * p_qual + 0.13 * p_high + 0.15 * p_pres, 1)
+
+            r_c1, r_c2, r_c3, r_c4, r_c5 = st.columns(5)
+            r_c1.metric(f"{qm_p1} {qm_s1}:{qm_s2} {qm_p2}", f"{q_score:.1f} / 100")
+            r_c2.metric("Spannung", f"{p_susp:.1f}")
+            r_c3.metric("Spielniveau", f"{p_qual:.1f}")
+            r_c4.metric("Highlights", f"{p_high:.1f}")
+            r_c5.metric("Prestige", f"{p_pres:.1f}")
 
     # =========================================================================
     # TAB 0: CHAMPION-DNA (WARUM TOP-SPIELER GEWINNEN – 100 % ECHTE PDC-DATEN)

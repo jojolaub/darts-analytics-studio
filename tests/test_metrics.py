@@ -390,8 +390,12 @@ def test_match_excitement_ranks_major_thriller_above_floor_blowout() -> None:
         """
     )
     df = rank_matches_by_excitement(con)
+    df_2026 = rank_matches_by_excitement(con, year=2026)
+    df_2020 = rank_matches_by_excitement(con, year=2020)
     con.close()
     assert len(df) == 2
+    assert len(df_2026) == 2
+    assert len(df_2020) == 0
     top = df.row(0, named=True)
     bot = df.row(1, named=True)
     assert top["match_id"] == "THRILLER"

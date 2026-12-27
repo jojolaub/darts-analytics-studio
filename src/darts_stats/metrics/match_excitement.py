@@ -41,6 +41,7 @@ from darts_stats.metrics._filters import tournament_where_clause
 def rank_matches_by_excitement(
     con: duckdb.DuckDBPyConnection,
     tournament_scope: str = "all",
+    year: int | None = None,
     tournament_name: str | None = None,
     stage_filter: str | None = None,
     player_filter: str | None = None,
@@ -54,6 +55,9 @@ def rank_matches_by_excitement(
 
     if not include_benchmarks:
         where_parts.append("m.data_source != 'historical_benchmark'")
+    if year is not None:
+        where_parts.append("EXTRACT(YEAR FROM m.match_date) = ?")
+        params.append(int(year))
     if tournament_name and tournament_name != "Alle":
         where_parts.append("m.tournament = ?")
         params.append(tournament_name)
