@@ -423,6 +423,10 @@ def test_match_excitement_ranks_major_thriller_above_floor_blowout() -> None:
     assert top["match_id"] == "THRILLER"
     assert top["both_had_match_darts"] is True
     assert top["nine_darters"] == 1
+    assert top["third_dart_checkouts_count"] == 3
+    assert top["pressure_third_dart_checkouts"] == 3
+    assert top["pressure_third_dart_checkout_pct"] == pytest.approx(100.0)
+    assert bot["pressure_third_dart_checkouts"] == 0
     assert top["match_score"] > 80.0
     assert bot["match_score"] < 40.0
     assert top["score_pure_onboard"] > bot["score_pure_onboard"] + 40.0

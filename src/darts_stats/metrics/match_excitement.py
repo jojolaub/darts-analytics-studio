@@ -237,12 +237,34 @@ def rank_matches_by_excitement(
                     ) / NULLIF(SUM(CASE WHEN score_before <= 300 THEN 1 ELSE 0 END), 0),
                     1
                 ) AS neck_and_neck_pct,
-                -- 3.-Dart-Checkouts (letzter Dart in der Hand!)
+                -- 3.-Dart-Checkouts (letzter Dart in der Hand!) & Clutch 3.-Dart-Checkouts (Gegner steht auf Finish <=170, kein Bogey)
+                SUM(CASE WHEN is_checkout AND darts_used = 3 THEN 1 ELSE 0 END) AS third_dart_checkouts_count,
                 ROUND(
                     100.0 * SUM(CASE WHEN is_checkout AND darts_used = 3 THEN 1 ELSE 0 END)
                     / NULLIF(SUM(CASE WHEN is_checkout THEN 1 ELSE 0 END), 0),
                     1
                 ) AS third_dart_checkout_pct,
+                SUM(
+                    CASE
+                        WHEN is_checkout
+                             AND darts_used = 3
+                             AND opp_score_before <= 170
+                             AND opp_score_before NOT IN (169, 168, 166, 165, 163, 162, 159)
+                        THEN 1 ELSE 0
+                    END
+                ) AS pressure_third_dart_checkouts,
+                ROUND(
+                    100.0 * SUM(
+                        CASE
+                            WHEN is_checkout
+                                 AND darts_used = 3
+                                 AND opp_score_before <= 170
+                                 AND opp_score_before NOT IN (169, 168, 166, 165, 163, 162, 159)
+                            THEN 1 ELSE 0
+                        END
+                    ) / NULLIF(SUM(CASE WHEN is_checkout THEN 1 ELSE 0 END), 0),
+                    1
+                ) AS pressure_third_dart_checkout_pct,
                 -- High-Finishes & Clutch-High-Finishes (100+ wenn Gegner <= 80 wartet oder Deciding Leg)
                 SUM(CASE WHEN is_checkout AND score_before >= 100 THEN 1 ELSE 0 END) AS ton_plus_checkouts,
                 SUM(
@@ -318,7 +340,10 @@ def rank_matches_by_excitement(
                 ROUND(g.raw_wp_gei / SQRT(GREATEST(1.0, m.total_legs / 10.0)), 2) AS norm_wp_gei,
                 d.dual_double_leg_pct,
                 COALESCE(v.neck_and_neck_pct, 0.0) AS neck_and_neck_pct,
+                COALESCE(v.third_dart_checkouts_count, 0) AS third_dart_checkouts_count,
                 COALESCE(v.third_dart_checkout_pct, 0.0) AS third_dart_checkout_pct,
+                COALESCE(v.pressure_third_dart_checkouts, 0) AS pressure_third_dart_checkouts,
+                COALESCE(v.pressure_third_dart_checkout_pct, 0.0) AS pressure_third_dart_checkout_pct,
                 ROUND(100.0 * g.rebreaks_count / NULLIF(m.total_legs, 0), 1) AS rebreak_pct,
                 ROUND(CAST(v.total_180s AS DOUBLE) / NULLIF(m.total_legs, 0), 2) AS rate_180_per_leg,
                 v.total_180s,
@@ -353,15 +378,16 @@ def rank_matches_by_excitement(
                     )
                 ) AS pillar_suspense,
 
-                -- SAEULE 2: LEG-ZU-LEG-INTENSITAET (0..100)
+                -- SAEULE 2: LEG-ZU-LEG-INTENSITAET (0..100, inkl. 3.-Dart-Checkouts & Clutch-3.-Dart gegen Gegner auf Finish)
                 LEAST(
                     100.0,
                     GREATEST(
                         0.0,
-                        0.42 * LEAST(100.0, dual_double_leg_pct * 1.85)
-                        + 0.25 * LEAST(100.0, neck_and_neck_pct * 1.85)
-                        + 0.20 * LEAST(100.0, third_dart_checkout_pct * 2.4)
-                        + 0.13 * LEAST(100.0, rebreak_pct * 4.5)
+                        0.36 * LEAST(100.0, dual_double_leg_pct * 1.85)
+                        + 0.22 * LEAST(100.0, neck_and_neck_pct * 1.85)
+                        + 0.14 * LEAST(100.0, third_dart_checkout_pct * 2.4)
+                        + 0.16 * LEAST(100.0, pressure_third_dart_checkout_pct * 3.0 + pressure_third_dart_checkouts * 6.5)
+                        + 0.12 * LEAST(100.0, rebreak_pct * 4.5)
                     )
                 ) AS pillar_leg_drama,
 
@@ -448,7 +474,10 @@ def rank_matches_by_excitement(
             norm_wp_gei,
             dual_double_leg_pct,
             neck_and_neck_pct,
+            third_dart_checkouts_count,
             third_dart_checkout_pct,
+            pressure_third_dart_checkouts,
+            pressure_third_dart_checkout_pct,
             total_180s,
             rate_180_per_leg,
             back_to_back_180s,

@@ -90,10 +90,15 @@ def render_match_ranking(ctx: DashboardContext) -> None:
             "Links Letzte Spiele oder Bestenliste waehlen — rechts erscheinen sofort alle Detail-KPIs, Radar und Spannungskurve.",
             """
             **5 Saeulen des Match Entertainment & Quality Score (MEQS 0–100):**
-            1. **Spannung & Match-Verlauf (35 %):** Ergebnis-Enge, Matchdarts auf beiden Seiten, Comebacks, GEI-Swings.
-            2. **Leg-Intensitaet (20 %):** Dual-Double-Legs, Kopf-an-Kopf-Aufnahmen, 3.-Dart-Checkouts, Re-Breaks.
-            3. **Spielniveau & Crescendo (20 %):** Parity-adjustierter Average (`0.6*min + 0.4*max`), 180er-Dichte & Endphasen-Steigerung.
-            4. **Highlights & Clutch (10 %):** 9-Darter, `100+` Clutch-Checkouts, Back-to-Back-180er.
+            1. **Spannung & Match-Verlauf (35 %):** Ergebnis-Enge, Matchdarts auf beiden Seiten, Comebacks, Match-Laenge & GEI-Win-Prob-Swings.
+            2. **Leg-Intensitaet (20 %):**
+               - `36 %` **Dual-Double-Legs (%)** (beide Spieler hatten Darts auf Doppel im selben Leg)
+               - `22 %` **Kopf-an-Kopf-Aufnahmen (%)** (`<= 60` Punkte Abstand im Endbereich `<= 300`)
+               - `14 %` **3.-Dart-Checkouts (%)** (Checkouts mit dem letzten Dart in der Hand)
+               - `16 %` **Clutch 3.-Dart-Checkouts (Gegner auf Finish):** Checkouts mit dem **3. Dart**, waehrend der Gegner bereits auf einem finishbaren Restscore (`<= 170`, kein Bogey) wartet!
+               - `12 %` **Re-Breaks (%)**
+            3. **Spielniveau & Crescendo (20 %):** Parity-adjustierter Average (`0.6*min + 0.4*max`), 180er-Dichte, `<=12`-Darter & Endphasen-Steigerung.
+            4. **Highlights & Clutch (10 %):** 9-Darter, `100+` Clutch-Checkouts, `140+`-Finishes & Back-to-Back-180er.
             5. **Buehnen-Prestige (15 %, im Match-Filter einstellbar):** Turnier-Tier + Runde.
             """,
         )
@@ -151,8 +156,13 @@ def render_match_ranking(ctx: DashboardContext) -> None:
                 unsafe_allow_html=True,
             )
             k1, k2, k3, k4 = st.columns(4)
-            k1.metric("Matchdarts", f"Beide ({fr['survived_match_darts']})" if fr["both_had_match_darts"] else "Einseitig")
-            k2.metric("Dual-Dbl", f"{fr['dual_double_leg_pct']:.0f} %", f"3.-Dart: {fr['third_dart_checkout_pct']:.0f} %", delta_color="off")
+            k1.metric("Matchdarts", f"Beide ({fr['survived_match_darts']})" if fr["both_had_match_darts"] else "Einseitig", f"Dual-Dbl: {fr['dual_double_leg_pct']:.0f} %", delta_color="off")
+            k2.metric(
+                "3.-Dart-Checkouts",
+                f"{fr['third_dart_checkouts_count']}x ({fr['third_dart_checkout_pct']:.0f} %)",
+                f"Gegner auf Finish: {fr['pressure_third_dart_checkouts']}x",
+                delta_color="off",
+            )
             k3.metric("100+ CO", f"{fr['ton_plus_checkouts']} ({fr['clutch_ton_checkouts']} Cl.)", f"Max {fr['highest_checkout']}", delta_color="off")
             k4.metric("180er", f"{fr['total_180s']}x", f"Cresc: {fr['crescendo_avg_delta']:+.1f}", delta_color="off")
 
