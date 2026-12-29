@@ -232,10 +232,13 @@ def render_wm_2027(ctx: DashboardContext) -> None:
             "WM 2027 Spiel-Rangliste & Sofort-Inspector",
             "Links alle WM-Spiele filtern und anklicken — rechts erscheinen sofort die Detail-KPIs und das 5-Saeulen-Profil.",
             """
-            Berechnet aus den echten **Satz-fuer-Satz-Leg-Ergebnissen** (`dartn.de`) fuer jedes WM-2027-Spiel:
-            - **Satz-Verlauf & GEI:** Satz-Enge, Fuehrungswechsel, Comebacks, Final-Set Tie-Break & Sudden Death (`6:5` / `5:6`).
-            - **Leg-Intensitaet:** Anzahl `3:2`-Satz-Decider & Legs pro Satz.
-            - **Upset- & Niveau-Faktor:** Verknuepft mit den echten 2026er PDC-Saisondaten & Setzlisten.
+            **Berechnung des WM-2027-Satzmodus-Match-Scores (`0–100`) aus den echten `dartn.de`-Satz-Legs:**
+            `Score = 38 % Satz-Drama + 22 % Leg-Intensitaet + 15 % Spielniveau + 12 % Highlights + 13 % WM-Prestige`
+            - **Satz-Drama (38 %):** Satz-Enge, Satz-Fuehrungswechsel, Comeback-Tiefe, Satz-GEI-Win-Prob-Swings, Final-Set Tie-Break & Sudden Death (`6:5` / `5:6`).
+            - **Leg-Intensitaet (22 %):** Anzahl `3:2`-Satz-Decider + durchschnittliche Legs pro Satz + Gesamt-Leg-Laenge.
+            - **Spielniveau (15 %):** Parity-adjustierter Average (`0.6*min + 0.4*max`) aus den echten 2026er PDC-Saisondaten.
+            - **Highlights & Upset (12 %):** Bonus fuer Setzlisten-Upsets + Sudden-Death-Finish.
+            - **WM-Prestige (13 %):** Basiswert `65` + Runden-Bonus (`Runde 1` bis `Finale`).
             """,
         )
 
@@ -348,8 +351,9 @@ def render_wm_2027(ctx: DashboardContext) -> None:
             "WM 2027 Session-Rangliste & Einzelspiel-Drilldown",
             "Klicke links auf eine Session (Balken oder Zeile) — rechts erscheinen sofort alle Einzelspiele dieser Session ohne Scrollen.",
             """
-            **WM Session Score:** Arithmetischer Durchschnitt aller Satzmodus-Match-Scores einer Session.
-            Klicke links zwischen **Top-15 Balkendiagramm** und **Alle-25-Sessions-Tabelle** um — jeder Klick aktualisiert das rechte Detail-Panel.
+            **Berechnung des WM Session Scores (`0–100`):**
+            `Session Score = sum(Match Scores aller beendeten Spiele der Session) / Anzahl Spiele der Session`
+            - Jeder Klick auf einen Balken links oder eine Zeile in der 25-Sessions-Tabelle oeffnet rechts alle Einzelspiele dieser Session mit ihren exakten Satz-Legs und Einzel-Scores.
             """,
         )
 

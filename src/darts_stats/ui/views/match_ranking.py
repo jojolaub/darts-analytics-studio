@@ -253,7 +253,14 @@ def render_match_ranking(ctx: DashboardContext) -> None:
             f"MEQS 0–100 • {chosen_model_label}",
             "Top-20 Match-Bestenliste & Match-Archetypen-Matrix",
             "Links die 20 hoechstbewerteten Spiele, rechts Niveau & Crescendo (X) gegen Spannung & Drama (Y).",
-            "Rechts oben im Quadranten liegen echte **All-Time Classics** (hohes Niveau UND extreme Spannung).",
+            """
+            **Berechnung der 4 Score-Modelle & der Quadranten-Matrix:**
+            - **5-Saeulen Hybrid (Default):** `35 % Spannung + 20 % Leg-Intensitaet + 20 % Spielniveau & Crescendo + 10 % Highlights + 15 % Prestige` (Prestige im `Match-Filter` von `0–30 %` einstellbar).
+            - **Pure On-Board (0 % Prestige):** Gewichtet ausschliesslich die 4 spielerischen Saeulen am Board (Turnier & Runde zaehlen 0 %).
+            - **Drama / Krimi-GEI:** Fokussiert stark auf Matchdarts, GEI-Win-Prob-Swings, Dual-Double-Legs & Deciding Legs.
+            - **Multiplikativer Gatekeeper:** `sqrt(Spielniveau * Spannung)` — bestraft einseitige Blowouts und schwaechere Krimis staerker.
+            - **Quadranten-Achsen (rechts):** `X = Spielniveau & Crescendo`, `Y = 0.65 * Spannung + 0.35 * Leg-Intensitaet`. Rechts oben (`> 55 / > 55`) liegen echte **All-Time Classics**.
+            """,
         )
         if len(df_mrank) == 0:
             st.info("Keine Spiele fuer diese Filterkombination gefunden.")
@@ -307,7 +314,14 @@ def render_match_ranking(ctx: DashboardContext) -> None:
             "MEQS Schnell-Rechner",
             "Gerade beendetes TV-Spiel sofort bewerten",
             "Eckdaten eines laufenden oder gerade beendeten TV-Spiels eingeben und sofort den 5-Saeulen-Score erhalten.",
-            "Berechnet den MEQS-Score ohne Visit-Export direkt aus Ergebnis, Averages, Matchdarts, 100+ Checkouts & 180ern.",
+            """
+            **Berechnung im TV Schnell-Rechner (`0–100`):**
+            `Score = 42 % Spannung + 30 % Spielniveau + 13 % Highlights + 15 % Prestige`
+            - **Spannung:** Ergebnis-Enge (`1 - (Sieger - Verlierer - 1) / (Sieger - 1)`), Decider-Bonus (`+16`), beide hatten Matchdarts (`+26`).
+            - **Spielniveau:** Parity-Average `0.6 * min(Avg1, Avg2) + 0.4 * max(Avg1, Avg2)` (skaliert ab 83 Avg) + 180er-Bonus.
+            - **Highlights:** 9-Darter (`+55`) + `100+`-Checkouts (`+12` je Checkout, max. 45).
+            - **Prestige:** Turnier-Basis (`WM 65`, `PL 54`, `Major 52`, `ET 35`, `Floor 14`) + Runden-Bonus (`Finale +35` bis `Last 64 +4`).
+            """,
         )
         with st.container(border=True):
             q1, q2, q3, q4 = st.columns(4)

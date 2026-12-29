@@ -30,9 +30,11 @@ def render_pdc_open_data(ctx: DashboardContext) -> None:
             "Hold- vs. Break-Dominanz & Deciding-Leg Clutch-Doppel",
             "Links: Leg-Kontrolle (Hold % vs. Break %, Groesse = 15-Darter, Farbe = 140+). Rechts: Echte Deciding-Leg Clutch-Doppel.",
             """
-            Direkt aus den echten PDC-Saison-, Major-Split- und Order-of-Merit-Daten (`darts-analytics-open-data`):
-            - **Rechts oben im Hold/Break-Scatter:** Absolute Weltspitze (`Hold + Break > 120`).
-            - **Clutch-Delta (rechts):** Trefferquote im Deciding Leg minus normale Doppelquote.
+            **Berechnung (100 % echte PDC Open Data):**
+            - **Hold-Quote (%):** `Holds / Legs bei eigenem Anwurf * 100`.
+            - **Break-Quote (%):** `Breaks / Legs gegen Anwurf * 100` (`Hold + Break > 120` = Weltspitze).
+            - **Blasengroesse (`15-Darter %`):** Anteil gewonnener Legs in `<= 15 Darts`; **Farbe (`140+ %`):** `(140–179 + 180) / alle Aufnahmen`.
+            - **Deciding-Leg Clutch-Delta (pp):** `Doppelquote in Deciding Legs (%) minus normale Doppelquote (%)` (nur Spieler mit `>= 8` Decider-Doppel-Darts).
             """,
         )
         df_power = pdc_power_scoring_and_control(
@@ -105,7 +107,11 @@ def render_pdc_open_data(ctx: DashboardContext) -> None:
             "100 % Echte PDC-Detaildaten",
             "Lieblingsdoppel-Profil & Empirische PDC Checkout-Kurve (2–170)",
             "Links: Trefferquoten auf D20, D16, D8, DB pro Spieler. Rechts: Reale PDC-Erfolgswahrscheinlichkeit jedes Restscores.",
-            "Rot markiert sind die 7 mathematischen **Bogey-Zahlen** (`169, 168, 166, 165, 163, 162, 159`).",
+            """
+            **Berechnung (100 % echte PDC-Detaildaten):**
+            - **Lieblingsdoppel-Profil (links):** `Treffer / Versuche * 100` je Doppelfeld (`D20`, `D16`, `D8`, `DB`, ...) fuer den gewaehlten Spieler in der ausgewaehlten Saison (aus `open_player_doubles`).
+            - **Empirische Checkout-Kurve (rechts):** Reale PDC-Checkout-Quote (`Checkouts / Aufnahmen * 100`) fuer jeden Restscore von `2` bis `170` aus `open_checkout_by_score`; rot markiert sind die 7 mathematischen **Bogey-Zahlen** (`169, 168, 166, 165, 163, 162, 159`).
+            """,
         )
         c_l, c_r = st.columns(2, gap="medium")
         with c_l:

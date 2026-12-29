@@ -86,13 +86,16 @@ def render_big_game(ctx: DashboardContext) -> None:
             Fuer jedes der **8.841 echten TV-Matches (2015–2026)** wird per `ASOF LEFT JOIN` auf alle **384 historischen Monats-Weltranglisten**
             die exakt damalige Position beider Spieler ermittelt (`month_end <= match_date`).
 
-            **Stakes-Gewicht pro Spiel:** `W = Preisgeld-Faktor (WM 2.50x, Matchplay 1.65x, PL 1.60x ...) x Gegner-Schwere (log-skaliert nach PIT-Rang)`.
+            **Stakes-Gewicht pro Spiel:**
+            `W = w_preisgeld(Turnier) * w_gegner(opp_pit_rank)`
+            - `w_preisgeld`: WM `2.50`, Matchplay `1.65`, Premier League `1.60`, Grand Slam `1.50`, World Grand Prix `1.40`, UK Open `1.35`, European Championship `1.30`, PC Finals `1.25`, sonstige TV `0.75`.
+            - `w_gegner`: `max(0.50, 2.05 - 0.32 * ln(opp_pit_rank))` (Gegner `#1` = `2.05x`, `#16` = `1.16x`, `#64` = `0.72x`, ungesetzt = `0.55x`).
 
-            **4 Saeulen des BGPS (0–100):**
-            1. **Gewichtete Siegquote (35 %):** Wer gewinnt die teuersten Spiele gegen die schwersten Gegner?
-            2. **Stakes-Alpha / EB-WoE (30 %):** Ueberperformance (`Won - Pre-Match-WinProb`) in grossen Spielen (Empirical-Bayes-geschrumpft).
-            3. **Heavyweight-Quote (20 %):** Bilanz & Ueberperformance gegen **Point-in-Time Top-16-Gegner**.
-            4. **Anti-Banana-Skin (15 %):** Zuverlaessigkeit gegen unterklassige Gegner (`>= 15 Plaetze hinter Spieler & > Top 16`) & niedrige Favoriten-Upset-Quote.
+            **4 Saeulen des Big-Game Performance Score (BGPS 0–100):**
+            1. **Gewichtete Siegquote (35 %):** `sum(Won * W) / sum(W)`, skaliert von `30 % -> 0` bis `76 % -> 100`.
+            2. **Stakes-Alpha / EB-WoE (30 %):** `sum((Won - WinProb) * W) / sum(W)` mit **Empirical-Bayes-Shrinkage** `N / (N + 12)`, skaliert von `-12 pp -> 0` bis `+12 pp -> 100`.
+            3. **Heavyweight-Quote (20 %):** `55 %` Siegquote vs. Point-in-Time Top 16 + `45 %` WoE vs. Point-in-Time Top 16.
+            4. **Anti-Banana-Skin (15 %):** `55 %` Siegquote vs. Unterklassige (`>= 15 Plaetze hinter Spieler & > Top 16`) + `45 %` niedrige gewichtete Favoriten-Upset-Quote (`Banana-Skin-Schock`).
             """,
         )
 
@@ -209,13 +212,15 @@ def render_big_game(ctx: DashboardContext) -> None:
             "Giant-Slayer vs. Banana-Skin Matrix & Ally-Pally-Faktor (WM)",
             "Links: Wer schlaegt Top-16-Gegner (Y) und stolpert nie gegen Unterklassige (X)? Rechts: WM-Elevation oder Preisgeld-Elastizitaet.",
             """
-            **Die 4 Quadranten (links):**
-            - **Rechts oben (`Unstoppable Elite`):** Souveraen gegen Unterklassige UND ueberperformt gegen Point-in-Time Top-16-Gegner.
-            - **Links oben (`Giant-Slayer / Big-Game-Jaeger`):** Gefaehrlich gegen die Weltspitze, stolpert aber gelegentlich gegen Pflichtaufgaben.
-            - **Rechts unten (`Flat-Track Bully`):** Raeumt Unterklassige sauber ab, verliert aber gegen Top-16-Gegner ueberdurchschnittlich.
-            - **Links unten (`Upset-Anfaellig`):** Sowohl anfaellig gegen Aussenseiter als auch unter Erwartung gegen Top-16.
+            **Berechnung der 4 Quadranten (links):**
+            - **X-Achse (`Anti-Banana-Skin`):** Siegquote (%) in allen TV-Spielen, in denen der Gegner am Spieltag **mind. 15 Plaetze hinter dem Spieler UND ausserhalb der Top 16** lag.
+            - **Y-Achse (`Heavyweight-Alpha`):** `avg(Won - Pre-Match-WinProb)` in Prozentpunkten gegen **Point-in-Time Top-16-Gegner**.
+            - **Archetypen:** `Unstoppable Elite` (`X >= 75 % & Y >= 0`), `Giant-Slayer` (`X < 75 % & Y >= 0`), `Flat-Track Bully` (`X >= 72 % & Y < 0`), `Upset-Anfaellig` (sonst).
 
-            **Rechts (`WM-Faktor`):** `WM Wins Over Expected (pp)` verglichen mit Rest-TV — entlarvt echte Ally-Pally-Spezialisten (z. B. **Gary Anderson**, **Luke Littler**, **Michael Smith**).
+            **Berechnung der rechten 3 Modi:**
+            - **WM-Faktor (`WM WoE`):** `avg(Won - WinProb)` bei der World Championship; **Ally-Pally-Boost (Farbe)** = `WM WoE minus Rest-TV WoE`.
+            - **Stakes-Gradient (Preisgeld-Elastizitaet):** `WoE in Mega-Majors (w_preisgeld >= 1.50)` minus `WoE in kleineren TV-Events (w_preisgeld < 1.50)`.
+            - **Banana-Skin-Schock (%):** `sum(WinProb bei Niederlage als >=65%-Favorit) / sum(WinProb aller >=65%-Favoriten-Spiele)` — gewichtet bittere Aussenseiter-Niederlagen staerker.
             """,
         )
 

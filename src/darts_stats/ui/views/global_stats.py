@@ -49,9 +49,10 @@ def _render_doubles_subview(ctx: DashboardContext) -> None:
             "Doppelfelder gesamt: Welche Doppel haben die beste Trefferquote?",
             "Vergleicht die echten PDC-Trefferquoten und Versuchsanteile aller Doppelfelder (D20, D16, D8, D10, D4, DB ...).",
             """
-            Aggregiert direkt aus `open_player_doubles` ueber alle PDC-Spieler:
-            - **Trefferquote (%):** `Treffer / Versuche` auf dem jeweiligen Doppelfeld.
-            - **Anteil (%):** Wie viel Prozent aller Doppel-Darts auf dieses Feld geworfen werden (z. B. `D20` & `D16` dominieren das Volumen, waehrend `D8` und `D4` oft noch hoehere Trefferquoten erreichen!).
+            **Berechnung (100 % echte PDC-Daten aus `open_player_doubles`):**
+            - **Trefferquote (%):** `sum(Treffer) / sum(Versuche) * 100` ueber alle Spieler im gewaehlten Jahr & Ranglisten-Kreis.
+            - **Anteil aller Doppel-Darts (%):** `Versuche auf dieses Doppelfeld / Summe aller Doppel-Versuche * 100`.
+            - **Hinweis zu 'Alle Jahre':** Nutzt exakt die offizielle PDC-Gesamtzeile (`season = 0`), damit keine Saison doppelt gezaehlt wird.
             """,
         )
 
@@ -244,10 +245,11 @@ def _render_checkouts_subview(ctx: DashboardContext) -> None:
         f"Beste Checkouts im Bereich {lo}–{hi} (sortiert nach Checkout-Quote)",
         subtitle,
         """
-        Zeigt, welche Restscores im gewaehlten Bereich am haeufigsten gecheckt werden:
-        - **Quick-Presets:** Waehle oben mit einem Klick `> 100`, `> 130`, `> 150` oder `> 160` (Big Fish `170`, `164`, `167`, `161`).
-        - **Turnier & Jahr:** Im Popover `Turnier / Bereich` kannst du auf einzelne Turniere (`World Championship`, `Premier League`, ...) & Jahre umschalten.
-        - **Bust-Risiko:** Rechts siehst du wahlweise die komplette Tabelle (inkl. Standard-Route) oder die Zahlen mit dem hoechsten Bust-Risiko.
+        **Berechnung der Checkout-Quoten:**
+        - **Checkout-Quote (%):** `Anzahl erfolgreicher Checkouts / Anzahl Aufnahmen auf diesem Restscore * 100`.
+        - **Bust (%):** `Anzahl ueberworfener Aufnahmen (Busts) / Anzahl Aufnahmen auf diesem Restscore * 100`.
+        - **100 % Echte PDC Gesamt (`open_checkout_by_score`):** Empirische Quoten ueber Hunderttausende echte PDC-Aufnahmen (ohne die 7 Bogey-Zahlen `169, 168, 166, 165, 163, 162, 159`) inkl. Standard-Finishweg (`Standard-Route`).
+        - **Nach Turnier & Jahr (Visit-Logs):** Berechnet dieselben Quoten live gefiltert auf Turnier, Jahr, Major/TV/Floor und Gegner-Qualitaet.
         """,
     )
 
@@ -344,9 +346,13 @@ def _render_tour_trends_subview(ctx: DashboardContext) -> None:
             "Tour-Gesamtstats: Scoring, Anwurf-Vorteil, Turnier-Vergleich & Leg-Laengen",
             "Makro-Kennzahlen ueber alle PDC-Spieler hinweg — filterbar nach Turnierserie (WM, Premier League, Matchplay, ET, Floor) und Jahr.",
             """
-            - **Anwurf-Vorteil (`Hold %`):** Wie viel Prozent aller Legs vom anwerfenden Spieler gewonnen werden (typisch ~61–65 %).
-            - **Winning-Avg:** Geschaetzter Average aller gewonnenen Legs (`501 * 3 / Darts pro gewonnenem Leg`).
-            - **Leg-Laengen (`TV vs. Floor`):** Exakte Verteilung aller gewonnenen Legs von 9 bis 24+ Darts aus `open_leg_lengths`.
+            **Berechnung der Tour-Gesamtstats (100 % echte PDC-Daten):**
+            - **Tour Winning-Avg:** `501 * 3 / gewichteter Durchschnitt(Darts pro gewonnenem Leg)`.
+            - **Tour-Doppelquote & Decider-Clutch:** `sum(Treffer) / sum(Versuche) * 100` (gesamt bzw. nur in Deciding Legs).
+            - **180er- & 140+-Rate:** `sum(180) / sum(Aufnahmen)` bzw. `(sum(140-179) + sum(180)) / sum(Aufnahmen)`.
+            - **Anwurf-Vorteil (`Hold %`):** `sum(Holds) / sum(Legs bei eigenem Anwurf) * 100` (Gegenstueck: `Break % = sum(Breaks) / sum(Legs gegen Anwurf)`).
+            - **12-/15-Darter-Anteil:** Anteil aller gewonnenen Legs, die in `<= 12` bzw. `<= 15` Darts beendet wurden.
+            - **Leg-Laengen (`TV vs. Floor`):** Exakte prozentuale Verteilung gewonnener Legs von `9` bis `24+` Darts aus `open_leg_lengths`.
             """,
         )
 

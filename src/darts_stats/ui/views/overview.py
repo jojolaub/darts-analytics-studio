@@ -292,11 +292,24 @@ def render_overview(ctx: DashboardContext) -> None:
 
     # --- BENTO 3: EBENEN-NAVIGATOR (DIREKTZUGRIFF IN ALLE KATEGORIEN) ---
     with b_right, st.container(border=True):
-        st.markdown(
-            '<div class="panel-kicker">Analyse-Ebenen</div>'
-            '<div class="panel-title">Direkteinstieg nach Kategorie</div>',
-            unsafe_allow_html=True,
-        )
+        c_n1, c_n2 = st.columns([3.0, 1.1], vertical_alignment="center")
+        with c_n1:
+            st.markdown(
+                '<div class="panel-kicker">Analyse-Ebenen</div>'
+                '<div class="panel-title">Direkteinstieg nach Kategorie</div>',
+                unsafe_allow_html=True,
+            )
+        with c_n2, st.popover("Explain", width="stretch"):
+            st.markdown(
+                """
+                **Berechnung der 5 Hero-KPIs auf der Startseite:**
+                - **WM 2027 • Live / Naechstes:** Automatisch erkannte naechste/laufende Partie aus den echten `dartn.de`-Sessions.
+                - **WM 2027 • Top-Session:** Hoechster **Session Score** = arithmetischer Durchschnitt aller Satzmodus-Match-Scores einer WM-Session.
+                - **Champion-DNA #1 (PDC):** 5-Saeulen-Index (`0–100`) aus Top-10-Siegquote (`25 %`), TV Hold+Break (`25 %`), 12-Darter-Ceiling (`20 %`), TV Coin-Flip-Clutch (`15 %`) & Match-Timing (`15 %`).
+                - **Gegner-Avg-Druck #1:** `Gegner-Avg gegen Spieler A minus Gegner-Jahres-Avg` (ohne Selbst-Leakage; negativ = Gegner spielt schwaecher als normal).
+                - **Top Punish Score:** `50 + 2.5 * xCO-Delta` (`0–100`) — Checkout-Ueberperformance direkt nach einem vergebenen Gegner-Doppel gegenueber dem echten PDC-Erwartungswert (`open_checkout_by_score`).
+                """
+            )
         categories = [
             (
                 "WM 2027",

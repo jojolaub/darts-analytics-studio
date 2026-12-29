@@ -500,6 +500,17 @@ def render_fullscreen_button() -> None:
                 color: #A7F3D0;
                 background: rgba(16, 185, 129, 0.20);
             }
+            /* Fallback-Vollbild-Modus fuer VS Code Simple Browser (falls Iframe-Fullscreen blockiert ist) */
+            body.agy-pseudo-fs section[data-testid="stSidebar"] {
+                display: none !important;
+            }
+            body.agy-pseudo-fs .stMainBlockContainer {
+                padding-top: 0.35rem !important;
+                padding-left: 0.75rem !important;
+                padding-right: 0.75rem !important;
+                padding-bottom: 0.35rem !important;
+                max-width: 100vw !important;
+            }
             .agy-fs-btn svg {
                 width: 14px;
                 height: 14px;
@@ -511,7 +522,7 @@ def render_fullscreen_button() -> None:
                 pointer-events: none;
             }
         </style>
-        <button id="agy-fs-btn" class="agy-fs-btn" type="button" title="Browser-Vollbild umschalten (Alternativ: F11)">
+        <button id="agy-fs-btn" class="agy-fs-btn" type="button" title="Browser-Vollbild / VS Code Theater-Modus umschalten (ESC beendet)">
             <svg viewBox="0 0 24 24">
                 <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
             </svg>
@@ -519,13 +530,21 @@ def render_fullscreen_button() -> None:
         </button>
         <script>
             (function() {
+                function isAnyFs() {
+                    return Boolean(
+                        document.fullscreenElement ||
+                        document.webkitFullscreenElement ||
+                        document.body.classList.contains('agy-pseudo-fs')
+                    );
+                }
+
                 function syncFsBtn() {
                     const btn = document.getElementById('agy-fs-btn');
                     const lbl = document.getElementById('agy-fs-label');
                     if (!btn || !lbl) return;
-                    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-                    lbl.textContent = isFs ? 'Beenden' : 'Vollbild';
-                    btn.classList.toggle('active', isFs);
+                    const active = isAnyFs();
+                    lbl.textContent = active ? 'Beenden' : 'Vollbild';
+                    btn.classList.toggle('active', active);
                 }
 
                 if (!window.__agyFsDelegated) {
@@ -536,28 +555,39 @@ def render_fullscreen_button() -> None:
                         if (!btn) return;
                         ev.preventDefault();
                         const el = document.documentElement;
-                        try {
-                            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-                                if (el.requestFullscreen) {
-                                    await el.requestFullscreen();
-                                } else if (el.webkitRequestFullscreen) {
-                                    el.webkitRequestFullscreen();
-                                }
-                            } else {
-                                if (document.exitFullscreen) {
+                        if (isAnyFs()) {
+                            document.body.classList.remove('agy-pseudo-fs');
+                            try {
+                                if (document.fullscreenElement && document.exitFullscreen) {
                                     await document.exitFullscreen();
-                                } else if (document.webkitExitFullscreen) {
+                                } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
                                     document.webkitExitFullscreen();
                                 }
+                            } catch (e) {}
+                        } else {
+                            let nativeOk = false;
+                            try {
+                                if (el.requestFullscreen) {
+                                    await el.requestFullscreen();
+                                    nativeOk = Boolean(document.fullscreenElement);
+                                } else if (el.webkitRequestFullscreen) {
+                                    el.webkitRequestFullscreen();
+                                    nativeOk = Boolean(document.webkitFullscreenElement);
+                                }
+                            } catch (e) {
+                                nativeOk = false;
                             }
-                        } catch (e) {
-                            const lbl = btn.querySelector('#agy-fs-label');
-                            if (lbl) {
-                                lbl.textContent = 'Taste F11';
-                                setTimeout(syncFsBtn, 2000);
+                            if (!nativeOk) {
+                                document.body.classList.add('agy-pseudo-fs');
                             }
                         }
                         syncFsBtn();
+                    });
+                    document.addEventListener('keydown', function(ev) {
+                        if (ev.key === 'Escape' && document.body.classList.contains('agy-pseudo-fs')) {
+                            document.body.classList.remove('agy-pseudo-fs');
+                            syncFsBtn();
+                        }
                     });
                     document.addEventListener('fullscreenchange', syncFsBtn);
                     document.addEventListener('webkitfullscreenchange', syncFsBtn);

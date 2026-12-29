@@ -60,9 +60,11 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Gegner Over-/Underperformance gegen Spieler A",
             "Wie stark weichen Average und Checkout-Quote der Gegner gegen Spieler A von ihrem eigenen Jahresschnitt ab?",
             """
-            Vergleicht die Gegnerleistung gegen Spieler A mit deren Jahresschnitt aus *allen anderen Spielen*:
-            - **Negatives Delta / Quotient `< 1.00` (gruen):** Gegner spielen **schwaecher** als normal gegen Spieler A.
-            - **Positives Delta / Quotient `> 1.00` (rot):** Gegner laufen gegen Spieler A heiss.
+            **Berechnung ohne Selbst-Leakage (gewichtet nach Legs bzw. Doppel-Darts):**
+            Fuer jedes Match von Spieler A gegen Gegner B wird B's Leistung gegen A mit B's eigenem Schnitt aus *allen anderen Spielen* verglichen:
+            - **Absolute Abweichung (Default):** `Gegner-Avg gegen A minus Gegner-Jahres-Avg` (in Punkten) bzw. `Gegner-Doppelquote gegen A minus Gegner-Jahres-Doppelquote` (in pp).
+            - **Relative Abweichung (%):** `(Gegner-Wert gegen A / Gegner-Baseline - 1) * 100`.
+            - **Interpretation:** **Negativ (gruen)** = Gegner spielt schwaecher als normal gegen A; **Positiv (rot)** = Gegner laeuft gegen A heiss.
             """,
         )
         df_opp = ctx.filter_players(
@@ -172,9 +174,11 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Level-Scaling: Spielst du gegen starke Gegner besser oder schwaecher?",
             "Vergleicht die eigene Leistung je nach Gegner-Weltrangliste, Gegner-Tagesaverage (Pace-Coupling) & echten TV-WoE.",
             """
-            - **Nach Gegner-Rang:** `Top 8 vs. Rang 17–32` (Big-Game-Elevator vs. Frontrunner).
-            - **Pace-Coupling (`r`):** Korrelation zwischen eigenem Average und Gegner-Average im selben Spiel (`r > 0` = Mitzieher).
-            - **Echte PDC TV WoE:** Wins Over Expected gegen Top 8 aus 8.841 echten TV-Matches.
+            **Berechnung der 3 Level-Scaling-Metriken:**
+            - **Nach Gegner-Rang (`Top 8 vs. Rang 17–32`):** Eigener gewichteter Match-Average (bzw. eigene Doppelquote) gegen Top-8-Gegner minus eigenen Wert gegen Rang `17–32` (`> 0` = Big-Game-Elevator, `< 0` = Frontrunner).
+            - **Hot- vs. Cold-Gegner-Delta:** Eigener Average, wenn der Gegner im selben Match `>= Hot-Schwelle` spielt, minus eigener Average bei Gegner `< Cold-Schwelle`.
+            - **Pace-Coupling (`r`):** Pearson-Korrelation zwischen eigenem Match-Average und Gegner-Match-Average (`r > 0` = Mitzieher, `r ~ 0` = Metronom).
+            - **Echte PDC TV WoE:** `tatsaechliche Siegquote minus Vorab-Erwartung` gegen Top-8-Gegner (aus 8.841 echten TV-Spielen ab 2023); **Elevation** = `WoE vs. Top 8 minus WoE vs. Rang 17+`.
             """,
         )
         c_sw, c_opt = st.columns([3.8, 1.5], vertical_alignment="center")
@@ -309,8 +313,10 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Pressure Swing (Unter Druck vs. Ohne Druck) & Functional Double",
             "Misst, wer seine Functional Doppelquote unter Gegnerdruck steigert — und wer unter Druck einbricht.",
             """
-            - **Pressure Swing (pp):** `Functional Double % (Druck)` minus `Functional Double % (Gegner > 170)`.
-            - **Functional Doppelquote:** `Checkouts / Aufnahmen mit >= 1 Doppel-Dart` (misst Leg-Gewinn statt Dart-Verbrauch).
+            **Berechnung (Stufe 2 Visit-Telemetrie):**
+            - **Functional Doppelquote (%):** `Checkouts / Aufnahmen mit >= 1 Doppel-Dart * 100` (zaehlt Leg-Gewinn pro Aufnahme statt Treffer pro Dart).
+            - **Klassische Doppelquote (%):** `Checkouts / gesamt geworfene Doppel-Darts * 100`.
+            - **Pressure Swing (pp):** `Functional Double % (gewaehlte Druck-Stufe)` minus `Functional Double % (Ohne Druck: Gegner > 170)`. Positiv = staerker unter Druck; negativ = Einbruch unter Druck.
             """,
         )
         p_modes = {
@@ -414,7 +420,13 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Stufe 2 • Echte PDC xCO-Gewichtung",
             "Punish-Checkout nach vergebenen Gegner-Doppeln",
             "Links: Tatsaechliche Punish-Quote vs. PDC-Erwartung (xCO-Delta). Rechts: Functional Double direkt nach Gegner-Miss vs. Normal.",
-            "Misst, wie eiskalt ein Spieler checkt, direkt nachdem der Gegner mindestens 1 Dart auf Doppel verworfen hat (`50` = Tour-Schnitt, `> 65` = Elite-Punisher).",
+            """
+            **Berechnung des Punish Scores (`0–100`, mit echter PDC xCO-Gewichtung):**
+            Betrachtet alle finishbaren Aufnahmen (`Rest <= 170`, kein Bogey) unmittelbar nach einem **vergebenen Gegner-Doppel**:
+            - **Punish Finish Rate (%):** `Checkouts / alle Punish-Chancen * 100`.
+            - **xCO-Delta (pp):** `Punish Finish Rate` minus **echte empirische PDC-Erwartungsquote** (`open_checkout_by_score` fuer exakt denselben Restscore). Ein 121er Punish-Checkout zaehlt dadurch viel mehr als eine 32!
+            - **Punish Score:** `clip(50 + 2.5 * xCO-Delta, 0, 100)` (`50` = Tour-Erwartung, `> 65` = Elite-Punisher).
+            """,
         )
         df_pun = ctx.filter_players(
             punish_after_opponent_missed_double(
@@ -480,7 +492,14 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Stufe 2 • Transition Telemetry",
             "Checkout-Veraenderung nach starkem Uebergang in den Finishbereich",
             "Beide Richtungen (Meine Schock-Resilienz & Gegner-Einbruch nach meinem Setup) + Eigener Flow-Boost & Setup-Architekt.",
-            "Ein starker Uebergang liegt vor, wenn ein Spieler mit `>= 100 / 120 / 135` Punkten direkt auf `<= 60 / <= 40` Rest stellt.",
+            """
+            **Berechnung der Transition-Metriken (Uebergang in den Finishbereich):**
+            Ein **starker Uebergang (Transition Shot)** liegt vor, wenn ein Spieler von `Rest > Ziel-Rest` mit `>= 100 / 120 / 135` Punkten direkt auf `Rest <= 60` bzw. `<= 40` stellt:
+            1. **Meine Schock-Resilienz (pp):** Meine Functional Doppelquote unmittelbar *nach starkem Gegner-Uebergang* minus meine normale Functional Doppelquote.
+            2. **Gegner-Einbruch nach meinem Setup (pp):** Functional Doppelquote *des Gegners* unmittelbar *nach meinem starken Uebergang* minus dessen Normalquote (`negativ = ich setze den Gegner unter Druck`).
+            3. **Eigener Flow-Checkout-Boost (pp):** Meine Functional Doppelquote nach meinem *eigenen* starken Uebergang minus nach holprigem Setup.
+            4. **Setup-Architekt (%):** Anteil aller Aufnahmen aus `171–240` Rest, die in einem Zug direkt auf einem **1-Dart-Doppel (`<= 40` gerade oder `50`)** landen.
+            """,
         )
         c_t1, c_t2, c_t3 = st.columns([1.4, 1.3, 1.3])
         with c_t1:
@@ -607,7 +626,13 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Stufe 2 • Psychologie & Momentum",
             "Reaktion auf starke/schwache Gegner-Aufnahmen & Bounce-Back/Tilt",
             "Kontern nach gegnerischer 140+/180, Bestrafen schwacher Gegner-Aufnahmen (<45/<60) & eigener Tilt-Index.",
-            "Alle Reaktionen werden rein in der Scoring-Phase (`Rest > 170`) bzw. bei der Functional Doppelquote direkt nach Gegnerfehler berechnet.",
+            """
+            **Berechnung der Psychologie- & Momentum-Metriken:**
+            - **Eigene Antwort nach starkem Gegner (`>= 140 / 170 / 180`):** Eigener 3-Dart-Scoring-Average (`Rest > 170`) unmittelbar nach der starken Gegner-Aufnahme minus eigener Normal-Scoring-Average.
+            - **Bestrafung nach schwachem Gegner (`< 45 / < 60`):** Eigener 3-Dart-Scoring-Average (`Rest > 170`) unmittelbar nach schwacher Gegner-Aufnahme minus eigener Normal-Scoring-Average.
+            - **Functional Double nach Gegnerfehler:** `Checkouts / Doppel-Aufnahmen` direkt nach gegnerischem Doppel-Miss ODER schwacher Gegner-Aufnahme (`< 45 / < 60`) im Vergleich zu normalen Doppel-Aufnahmen.
+            - **Eigener Bounce-Back / Tilt-Index:** Eigener Scoring-Average (`Rest > 170`) unmittelbar nach einem *eigenen* Ausreisser (`< 45`) minus eigener Scoring-Average nach `>= 45` (`positiv = Konter`, `negativ = Tilt`).
+            """,
         )
         c_m1, c_m2, c_m3 = st.columns([1.4, 1.3, 1.3])
         with c_m1:

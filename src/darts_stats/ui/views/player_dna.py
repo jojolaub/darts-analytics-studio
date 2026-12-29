@@ -149,8 +149,11 @@ def render_player_dna(ctx: DashboardContext) -> None:
             "Das Nijman-Paradoxon (Floor vs. TV) & 12-Darter Kill-Shot-Ceiling",
             "Links: Wer verliert auf TV-Buehnen gegenueber dem Floor? Rechts: 12-Darter-Ceiling oder Match-Timing.",
             """
-            - **Links (Floor vs. TV):** Unterhalb der Diagonale stehen Spieler mit TV-Abfall (z. B. Nijman, Dobey). Rechts oben die echten Champions (Littler, Humphries, Price).
-            - **Rechts (Umschaltbar):** `12-Darter Ceiling` zeigt, wer Top-Anwerfer breaken kann; `Match-Timing & Power/Low` zeigt, wer enge Spiele 6:5 zieht.
+            **Berechnung der Kennzahlen (100 % echte PDC-Daten):**
+            - **Floor vs. TV Hold+Break (links):** `Hold % + Break %` auf ProTour Floor (X) vs. TV-Buehne (Y). **Stage-Retention** = `TV Hold+Break minus Floor Hold+Break` (unterhalb der Diagonale = TV-Abfall).
+            - **12-Darter Ceiling (rechts, Modus 1):** Anteil gewonnener Legs in `<= 12 Darts` vs. `<= 15 Darts` (`legs_12 / legs_won_tracked`).
+            - **Power-to-Low Ratio (rechts, Modus 2 X):** `(140–179 + 180) / Aufnahmen < 60` (`> 1.0` = mehr Big Scores als Ausreisser unter 60).
+            - **Match-Timing-Effizienz (rechts, Modus 2 Y):** `Match-Siegquote (%) minus Leg-Siegquote (%)` — misst, wer die entscheidenden Legs gewinnt.
             """,
         )
         if len(df_dna) == 0:
@@ -229,7 +232,11 @@ def render_player_dna(ctx: DashboardContext) -> None:
             "Gegner-Ceiling & Enge TV-Matches • 8.841 echte TV-Spiele",
             "Bilanz gegen die Top 10 & Siegquote in engen TV-Coin-Flips",
             "Links: Direkte H2H-Siegquote gegen Top-10-Spieler. Rechts: Siegquote bei Vorab-Win-Prob <= 55 % auf TV.",
-            "Nur wenige Weltklasse-Spieler liegen langfristig ueber `50 %` gegen die Top 10 und in engen 50/50-TV-Matches.",
+            """
+            **Berechnung (100 % echte PDC-Daten):**
+            - **H2H-Siegquote vs. Top 10 (links):** `Siege gegen aktuelle Top-10-Spieler / alle H2H-Matches gegen Top 10 * 100` (Farbe = **Drop vs. Gesamtsiegquote** in pp).
+            - **TV Coin-Flip & Underdog-Siegquote (rechts):** Aus 8.841 echten TV-Spielen (`open_predictions_backtest`) alle Matches mit **Vorab-Siegwahrscheinlichkeit `<= 55 %`**; Farbe = **TV Wins Over Expected (`WoE = tatsaechliche Siegquote - erwartete Siegquote`)**.
+            """,
         )
         if len(df_dna) == 0:
             st.info("Keine Daten fuer diese Filter.")
@@ -283,8 +290,12 @@ def render_player_dna(ctx: DashboardContext) -> None:
             "Match Rating v1 (0–100) & 4-Saeulen-Profil",
             "40 % Unpressured Scoring (>170), 30 % Functional Finishing, 20 % Clutch unter Druck, 10 % Konstanz.",
             """
-            Reagiert live auf alle globalen Filter (`Nur Majors`, `vs. Top 16`, `Min. Spiele`, `Min. Average`).
-            Rechts kannst du bis zu 5 Spieler im **4-Saeulen-Radar** direkt uebereinanderlegen.
+            **Berechnung des Match Rating v1 (`0–100`):**
+            `Rating = 40 % Scoring (>170) + 30 % Functional Finishing + 20 % Clutch + 10 % Konstanz`
+            - **Unpressured Scoring (40 %):** 3-Dart-Average rein bei Restscore `> 170` (ohne Doppel-Pech), normiert auf `0–100`.
+            - **Functional Finishing (30 %):** `Checkouts / Aufnahmen mit >= 1 Doppel-Dart`, normiert auf `0–100`.
+            - **Clutch (20 %):** Functional Doppelquote unter Druck (`Gegner < 100` oder Deciding Leg).
+            - **Konstanz (10 %):** Anteil `100+`-Aufnahmen minus Anteil `< 45`-Ausreisser im Scoring (`Rest > 170`).
             """,
         )
         if len(ctx.df_rating) == 0:
