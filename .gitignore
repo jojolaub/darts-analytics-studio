@@ -10,3 +10,8 @@ data/03_gold/
 data/darts.duckdb
 data/darts.duckdb.wal
 .ipynb_checkpoints/
+flutter_app/.dart_tool/
+flutter_app/build/
+flutter_app/.flutter-plugins
+flutter_app/.flutter-plugins-dependencies
+.env
