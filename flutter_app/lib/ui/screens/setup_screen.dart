@@ -9,6 +9,7 @@ import '../../domain/models.dart';
 import '../match_controller.dart';
 import '../theme.dart';
 import 'analytics_screen.dart';
+import 'live_ranking_screen.dart';
 import 'scorer_screen.dart';
 
 class SetupScreen extends StatefulWidget {
@@ -125,6 +126,17 @@ class _SetupScreenState extends State<SetupScreen> {
                 color: connected ? CockpitColors.accentEmerald : CockpitColors.accentAmber,
               ),
             ),
+          ),
+          IconButton(
+            tooltip: 'Live-Spiele & Matchranking (MEQS)',
+            icon: const Icon(Icons.live_tv_rounded, color: CockpitColors.accentEmerald),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const LiveRankingScreen(),
+                ),
+              );
+            },
           ),
           IconButton(
             tooltip: 'Global Supabase Analytics',

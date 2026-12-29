@@ -220,4 +220,43 @@ class SupabaseDartsService {
       return const [];
     }
   }
+
+  /// Fetches live + completed matches ranked by MEQS (0–100) from Postgres.
+  Future<List<Map<String, dynamic>>> fetchLiveMatchRanking() async {
+    final client = _client;
+    if (client == null) return const [];
+    try {
+      final rows = await client
+          .from('v_live_match_ranking')
+          .select()
+          .limit(50);
+      return List<Map<String, dynamic>>.from(rows as List);
+    } catch (e) {
+      _lastError = e.toString();
+      return const [];
+    }
+  }
+
+  /// Realtime stream of matches table updates (triggers live ranking refresh).
+  Stream<List<Map<String, dynamic>>> watchMatchesStream() {
+    final client = _client;
+    if (client == null) return const Stream.empty();
+    return client
+        .from('matches')
+        .stream(primaryKey: ['id'])
+        .order('updated_at', ascending: false)
+        .limit(30);
+  }
+
+  /// Realtime stream of visits for a single match (Live Spectator Mode).
+  Stream<List<Map<String, dynamic>>> watchMatchVisitsStream(String matchId) {
+    final client = _client;
+    if (client == null) return const Stream.empty();
+    return client
+        .from('visits')
+        .stream(primaryKey: ['id'])
+        .eq('match_id', matchId)
+        .order('created_at', ascending: false)
+        .limit(40);
+  }
 }

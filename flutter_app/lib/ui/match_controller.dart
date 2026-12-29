@@ -139,6 +139,15 @@ class MatchController extends ChangeNotifier {
         allVisits: _visits,
       );
 
+  LiveMeqsSnapshot get liveMeqs => computeLiveMeqs(
+        visits: _visits,
+        player1Id: config.player1.id,
+        player2Id: config.player2.id,
+        legs1: _legs1,
+        legs2: _legs2,
+        targetLegs: config.targetLegs,
+      );
+
   Future<void> _initRemoteMatch() async {
     if (!_supabase.isConnected) return;
     _remoteHandles = await _supabase.createMatch(config);

@@ -530,3 +530,149 @@ PlayerAnalyticsSummary computePlayerAnalytics({
     punishVisits: punishVisits,
   );
 }
+
+/// Live Match Entertainment & Quality Score (MEQS 0–100) snapshot mirroring
+/// `src/darts_stats/metrics/match_excitement.py` and `public.v_live_match_ranking`.
+class LiveMeqsSnapshot {
+  const LiveMeqsSnapshot({
+    required this.parityAvg,
+    required this.geiTotalSwing,
+    required this.scoreTension,
+    required this.scoreIntensity,
+    required this.scoreQuality,
+    required this.scoreHighlights,
+    required this.meqsPureOnboard,
+    required this.meqsMultiplicative,
+    required this.count180s,
+    required this.highFinishes100,
+  });
+
+  final double parityAvg;
+  final double geiTotalSwing;
+  final double scoreTension;
+  final double scoreIntensity;
+  final double scoreQuality;
+  final double scoreHighlights;
+  final double meqsPureOnboard;
+  final double meqsMultiplicative;
+  final int count180s;
+  final int highFinishes100;
+}
+
+/// Computes live MEQS (0–100) from the visits of an ongoing or completed match.
+LiveMeqsSnapshot computeLiveMeqs({
+  required List<VisitEntry> visits,
+  required String player1Id,
+  required String player2Id,
+  required int legs1,
+  required int legs2,
+  required int targetLegs,
+}) {
+  if (visits.isEmpty) {
+    return const LiveMeqsSnapshot(
+      parityAvg: 0,
+      geiTotalSwing: 0,
+      scoreTension: 0,
+      scoreIntensity: 0,
+      scoreQuality: 0,
+      scoreHighlights: 0,
+      meqsPureOnboard: 0,
+      meqsMultiplicative: 0,
+      count180s: 0,
+      highFinishes100: 0,
+    );
+  }
+
+  int p1Pts = 0, p1Darts = 0, p2Pts = 0, p2Darts = 0;
+  double gei = 0.0;
+  int count180s = 0;
+  int highFinishes = 0;
+  int clutchHighFinishes = 0;
+  int thirdDartCo = 0;
+  int totalCo = 0;
+  int closeFinishVisits = 0;
+  int finishZoneVisits = 0;
+
+  final Set<int> legNums = {};
+  final Map<int, Set<String>> legDoublePlayers = {};
+
+  for (final v in visits) {
+    legNums.add(v.legNumber);
+    if (v.playerId == player1Id) {
+      p1Pts += v.points;
+      p1Darts += v.dartsUsed;
+    } else if (v.playerId == player2Id) {
+      p2Pts += v.points;
+      p2Darts += v.dartsUsed;
+    }
+    gei += v.wpa.abs();
+    if (v.points == 180) count180s++;
+    if (v.isCheckout) {
+      totalCo++;
+      if (v.dartsUsed == 3) thirdDartCo++;
+      if (v.scoreBefore >= 100) {
+        highFinishes++;
+        if (v.oppScoreBefore <= 80 || v.isDecidingLeg) clutchHighFinishes++;
+      }
+    }
+    if (v.doubleAttempts > 0) {
+      legDoublePlayers.putIfAbsent(v.legNumber, () => {}).add(v.playerId);
+    }
+    if (v.scoreBefore <= 170 || v.oppScoreBefore <= 170) {
+      finishZoneVisits++;
+      if (v.scoreBefore <= 170 &&
+          v.oppScoreBefore <= 170 &&
+          (v.scoreBefore - v.oppScoreBefore).abs() <= 60) {
+        closeFinishVisits++;
+      }
+    }
+  }
+
+  final int legsPlayed = math.max(1, legNums.length);
+  final int dualDoubleLegs =
+      legDoublePlayers.values.where((s) => s.length >= 2).length;
+  final double avg1 = p1Darts > 0 ? 3.0 * p1Pts / p1Darts : 0.0;
+  final double avg2 = p2Darts > 0 ? 3.0 * p2Pts / p2Darts : 0.0;
+  final double parityAvg =
+      0.6 * math.min(avg1, avg2) + 0.4 * math.max(avg1, avg2);
+
+  final double tension = (55.0 *
+              (1.0 - (legs1 - legs2).abs() / math.max(targetLegs, 1)) +
+          45.0 * math.min(1.0, gei / math.max(legsPlayed * 1.4, 1.0)))
+      .clamp(0.0, 100.0);
+
+  final double intensity = (45.0 * (dualDoubleLegs / legsPlayed) +
+          35.0 * (closeFinishVisits / math.max(finishZoneVisits, 1)) +
+          20.0 * (thirdDartCo / math.max(totalCo, 1)))
+      .clamp(0.0, 100.0);
+
+  final double quality = (75.0 * ((parityAvg - 55.0) / 50.0).clamp(0.0, 1.0) +
+          25.0 * math.min(1.0, count180s / math.max(legsPlayed * 0.6, 1.0)))
+      .clamp(0.0, 100.0);
+
+  final double highlights = (40.0 *
+              math.min(1.0, highFinishes / math.max(legsPlayed * 0.35, 1.0)) +
+          25.0 * math.min(1.0, clutchHighFinishes.toDouble()))
+      .clamp(0.0, 100.0);
+
+  final double pureOnboard = ((0.35 * tension +
+              0.20 * intensity +
+              0.20 * quality +
+              0.10 * highlights) /
+          0.85)
+      .clamp(0.0, 100.0);
+  final double mult = math.sqrt(math.max(0.0, quality * tension));
+
+  return LiveMeqsSnapshot(
+    parityAvg: parityAvg,
+    geiTotalSwing: gei,
+    scoreTension: tension,
+    scoreIntensity: intensity,
+    scoreQuality: quality,
+    scoreHighlights: highlights,
+    meqsPureOnboard: pureOnboard,
+    meqsMultiplicative: mult,
+    count180s: count180s,
+    highFinishes100: highFinishes,
+  );
+}

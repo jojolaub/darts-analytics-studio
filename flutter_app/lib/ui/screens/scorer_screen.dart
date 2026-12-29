@@ -9,6 +9,7 @@ import '../../domain/darts_rules.dart';
 import '../match_controller.dart';
 import '../theme.dart';
 import 'analytics_screen.dart';
+import 'live_ranking_screen.dart';
 
 class ScorerScreen extends StatefulWidget {
   const ScorerScreen({super.key, required this.controller});
@@ -87,6 +88,17 @@ class _ScorerScreenState extends State<ScorerScreen> {
             onPressed: c.canUndo ? c.undo : null,
           ),
           IconButton(
+            tooltip: 'Live-Spiele & MEQS-Ranking',
+            icon: const Icon(Icons.live_tv_rounded, color: CockpitColors.accentEmerald),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const LiveRankingScreen(),
+                ),
+              );
+            },
+          ),
+          IconButton(
             tooltip: 'Match & Supabase Analytics',
             icon: const Icon(Icons.analytics_outlined),
             onPressed: () {
@@ -125,6 +137,7 @@ class _ScorerScreenState extends State<ScorerScreen> {
     final p2Stats = c.player2Stats;
     final double wp1 = c.winProbPlayer1;
     final last = c.lastVisit;
+    final meqs = c.liveMeqs;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
@@ -227,6 +240,27 @@ class _ScorerScreenState extends State<ScorerScreen> {
                       backgroundColor: CockpitColors.accentRose.withValues(alpha: 0.45),
                       valueColor: const AlwaysStoppedAnimation(CockpitColors.accentSky),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Live MEQS: ${meqs.meqsPureOnboard.toStringAsFixed(1)} / 100',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: CockpitColors.accentSky,
+                        ),
+                      ),
+                      Text(
+                        'GEI: ${meqs.geiTotalSwing.toStringAsFixed(2)}  •  Parity-Avg: ${meqs.parityAvg.toStringAsFixed(1)}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: CockpitColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                   if (c.opponentMissedDoubleLastVisit && !c.isMatchOver) ...[
                     const SizedBox(height: 8),
