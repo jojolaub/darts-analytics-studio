@@ -58,7 +58,8 @@ $$;
 --    Empirical-Bayes shrunk Functional Double% (Beta(6, 9) prior, mean = 0.40),
 --    Wilson 95% CI, Pressure Checkout% (opp <= 50), Punish Rate, and mean WPA.
 -- ----------------------------------------------------------------------------
-create or replace view public.v_player_advanced_stats as
+create or replace view public.v_player_advanced_stats
+with (security_invoker = true) as
 with ranked_visits as (
     select
         v.*,
@@ -122,7 +123,8 @@ cross join lateral public.wilson_ci(a.functional_checkouts, a.functional_double_
 -- ----------------------------------------------------------------------------
 -- 3. Empirical Checkout Curve (Score 2..170) with Wilson 95% CI
 -- ----------------------------------------------------------------------------
-create or replace view public.v_checkout_empirical_curve as
+create or replace view public.v_checkout_empirical_curve
+with (security_invoker = true) as
 with grouped as (
     select
         score_before,
