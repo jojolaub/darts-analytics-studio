@@ -156,11 +156,11 @@ def inject_cockpit_theme(cockpit_mode: bool = True) -> None:
         }}
         div[data-testid="stSegmentedControl"] button {{
             font-family: 'Inter', sans-serif !important;
-            font-size: 0.80rem !important;
+            font-size: 0.76rem !important;
             font-weight: 600 !important;
             color: #94A3B8 !important;
             border-radius: 7px !important;
-            padding: 0.34rem 0.65rem !important;
+            padding: 0.34rem 0.48rem !important;
             transition: all 0.15s ease !important;
         }}
         div[data-testid="stSegmentedControl"] button[aria-checked="true"],

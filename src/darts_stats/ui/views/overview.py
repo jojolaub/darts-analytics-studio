@@ -311,6 +311,12 @@ def render_overview(ctx: DashboardContext) -> None:
                 "Beste Doppelfelder, Checkouts (>100 / >160), Turnier-Serien & Leg-Laengen.",
             ),
             (
+                "Big-Game",
+                "#EC4899",
+                "Big-Game & Point-in-Time Upsets",
+                "Preisgeld-Score, Giant-Slayer vs. Banana-Skin, WM-Faktor & PIT-Match-Log.",
+            ),
+            (
                 "Match-Ranking",
                 "#38BDF8",
                 "Match-Ranking (MEQS 0–100)",

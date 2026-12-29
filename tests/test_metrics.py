@@ -6,6 +6,10 @@ import duckdb
 import pytest
 
 from darts_stats.ingestion.wm_2027_scraper import fetch_and_cache_wm_2027
+from darts_stats.metrics.big_game_intelligence import (
+    big_game_player_scores,
+    player_pit_match_extremes,
+)
 from darts_stats.metrics.bonus_metrics import bounce_back_tilt_index
 from darts_stats.metrics.champion_dna import champion_dna_analysis
 from darts_stats.metrics.functional_double import functional_double_rate
@@ -558,5 +562,73 @@ def test_global_tour_wide_stats_doubles_checkouts_and_series() -> None:
     df_ll = global_leg_length_distribution(con, season=2026, stage="tv")
     assert df_ll.filter(df_ll["darts_bin"] == 12)["share_pct"].to_list() == [30.0]
     con.close()
+
+
+def test_big_game_point_in_time_asof_ranking_and_upset_resistance() -> None:
+    con = duckdb.connect(":memory:")
+    con.execute(
+        """
+        CREATE TABLE open_players (participant_id INTEGER, name VARCHAR);
+        INSERT INTO open_players VALUES
+            (1, 'Big Game Legend'),
+            (2, 'Banana Skin Star'),
+            (3, 'Top Rival'),
+            (4, 'Lower Qualifier');
+
+        -- Historische Monats-Weltranglisten:
+        -- 2023-11: Legend #10, Banana #2, Rival #3, Qualifier #50
+        -- 2025-11: Legend #1,  Banana #12, Rival #2, Qualifier #55
+        CREATE TABLE open_order_of_merit (month_end VARCHAR, position INTEGER, participant_id INTEGER, money BIGINT);
+        INSERT INTO open_order_of_merit VALUES
+            ('2023-11-30', 10, 1, 400000),
+            ('2023-11-30',  2, 2, 1200000),
+            ('2023-11-30',  3, 3, 1100000),
+            ('2023-11-30', 50, 4, 50000),
+            ('2025-11-30',  1, 1, 2000000),
+            ('2025-11-30', 12, 2, 450000),
+            ('2025-11-30',  2, 3, 1500000),
+            ('2025-11-30', 55, 4, 45000);
+
+        CREATE TABLE open_predictions_backtest (
+            fixture_id INTEGER, date VARCHAR, series VARCHAR,
+            p1_id INTEGER, p2_id INTEGER, p1_win_prob DOUBLE, p1_won INTEGER
+        );
+        INSERT INTO open_predictions_backtest VALUES
+            -- Legend schlaegt Top Rival (#3) bei WM 2023 (als #10!) & WM 2025 & gewinnt gegen Qualifier (#50)
+            (1, '2023-12-20', 'world-championship', 1, 3, 0.35, 1),
+            (2, '2023-12-22', 'world-championship', 1, 4, 0.80, 1),
+            (3, '2025-12-20', 'world-championship', 1, 3, 0.55, 1),
+            (4, '2025-12-22', 'world-matchplay',    1, 4, 0.85, 1),
+            -- Banana Skin Star (#2 in 2023!) verliert bei WM gegen Qualifier (#50) als 85%-Favorit & verliert gegen Rival
+            (5, '2023-12-21', 'world-championship', 2, 4, 0.85, 0),
+            (6, '2023-12-23', 'world-championship', 2, 3, 0.55, 0),
+            (7, '2025-12-21', 'uk-open',            2, 4, 0.78, 0),
+            (8, '2025-12-23', 'uk-open',            2, 3, 0.45, 0);
+        """
+    )
+    df = big_game_player_scores(con, start_year=2023, end_year=2025, min_matches=4)
+    legend = df.filter(df["name"] == "Big Game Legend").row(0, named=True)
+    banana = df.filter(df["name"] == "Banana Skin Star").row(0, named=True)
+
+    # ASOF Point-in-Time Check: Legend war 2023 #10 und 2025 #1 -> Schnitt exakt 5.5!
+    assert legend["avg_own_pit_rank"] == pytest.approx(5.5)
+    # Legend hat 100 % vs PIT Top 16 & 100 % vs Lower Opp & massiven BGPS-Vorsprung vor Banana
+    assert legend["win_vs_pit_top16_pct"] == pytest.approx(100.0)
+    assert legend["win_vs_lower_opp_pct"] == pytest.approx(100.0)
+    assert legend["big_game_score"] > banana["big_game_score"] + 45.0
+    assert banana["banana_skin_shock_pct"] == pytest.approx(100.0)
+
+    # Match-Extremes: pruefe, dass exakt der Point-in-Time-Rang von 2023 (#10 vs #3, #2 vs #50) gezeigt wird!
+    scalps, _ = player_pit_match_extremes(con, "Big Game Legend", start_year=2023, end_year=2025)
+    top_scalp = scalps.row(0, named=True)
+    assert top_scalp["own_pit_rank"] == "10"
+    assert top_scalp["opp_pit_rank"] == "3"
+
+    _, upsets = player_pit_match_extremes(con, "Banana Skin Star", start_year=2023, end_year=2025)
+    worst_upset = upsets.row(0, named=True)
+    assert worst_upset["own_pit_rank"] == "2"
+    assert worst_upset["opp_pit_rank"] == "50"
+    con.close()
+
 
 
