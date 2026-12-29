@@ -25,6 +25,7 @@ from darts_stats.metrics.global_stats import (
 from darts_stats.metrics.level_scaling import (
     performance_by_opponent_avg,
     performance_by_opponent_rank,
+    performance_vs_pit_top_n,
 )
 from darts_stats.metrics.match_excitement import rank_matches_by_excitement
 from darts_stats.metrics.match_rating import player_match_rating_v1
@@ -629,6 +630,53 @@ def test_big_game_point_in_time_asof_ranking_and_upset_resistance() -> None:
     assert worst_upset["own_pit_rank"] == "2"
     assert worst_upset["opp_pit_rank"] == "50"
     con.close()
+
+
+def test_performance_vs_pit_top_n_uses_exact_match_date_rank() -> None:
+    con = duckdb.connect(":memory:")
+    con.execute(
+        """
+        -- Gegner 'Rising Star' war im Jan 2025 noch Rang #25, im Dez 2025 aber Rang #6 (Top 10!)
+        -- Statisches Jahresend-Ranking waere #6 fuer beide Spiele — Point-in-Time muss sie sauber trennen!
+        CREATE TABLE open_order_of_merit (month_end VARCHAR, name VARCHAR, position INTEGER);
+        INSERT INTO open_order_of_merit VALUES
+            ('2025-01-31', 'Rising Star', 25),
+            ('2025-11-30', 'Rising Star',  6),
+            ('2025-01-31', 'Steady Pro',  40),
+            ('2025-11-30', 'Steady Pro',  40);
+
+        CREATE TABLE matches (
+            match_id VARCHAR, match_date DATE, is_televised BOOLEAN, is_major BOOLEAN, winner_id VARCHAR,
+            player1_id VARCHAR, player1_name VARCHAR, player1_rank INTEGER,
+            player2_id VARCHAR, player2_name VARCHAR, player2_rank INTEGER,
+            player1_legs INTEGER, player2_legs INTEGER,
+            player1_avg DOUBLE, player2_avg DOUBLE,
+            player1_dbl_hits INTEGER, player1_dbl_attempts INTEGER,
+            player2_dbl_hits INTEGER, player2_dbl_attempts INTEGER
+        );
+        INSERT INTO matches VALUES
+            -- Match 1 (Feb 2025): Rising Star ist am Spieltag #25 (> Top 10) -> A spielt 90.0
+            ('M1', DATE '2025-02-15', TRUE, TRUE, 'A', 'A', 'Player A', 5, 'R', 'Rising Star', 6, 6, 4,  90.0, 88.0, 6, 15, 4, 12),
+            -- Match 2 (Dez 2025): Rising Star ist am Spieltag #6 (<= Top 10!) -> A spielt 104.0
+            ('M2', DATE '2025-12-10', TRUE, TRUE, 'A', 'A', 'Player A', 5, 'R', 'Rising Star', 6, 6, 4, 104.0, 99.0, 6, 10, 4, 10),
+            -- Match 3 (Dez 2025): Rising Star ist am Spieltag #6 (<= Top 10!) -> A spielt 102.0
+            ('M3', DATE '2025-12-15', TRUE, TRUE, 'A', 'A', 'Player A', 5, 'R', 'Rising Star', 6, 6, 4, 102.0, 98.0, 6, 10, 4, 10),
+            -- Match 4 (Dez 2025): Steady Pro ist am Spieltag #40 (> Top 10) -> A spielt 92.0
+            ('M4', DATE '2025-12-18', TRUE, TRUE, 'A', 'A', 'Player A', 5, 'S', 'Steady Pro', 40, 6, 4,  92.0, 85.0, 6, 15, 4, 12);
+        """
+    )
+    df = performance_vs_pit_top_n(con, top_n=10, min_matches_top_n=2, min_matches_rest=2)
+    row_a = df.filter(df["player_name"] == "Player A").row(0, named=True)
+    # Gegen PIT Top 10 (M2=104, M3=102 -> 103.0) vs Rest (M1=90, M4=92 -> 91.0) -> +12.0 Punkte Anstieg!
+    assert row_a["matches_vs_top_n"] == 2
+    assert row_a["matches_vs_rest"] == 2
+    assert row_a["avg_vs_top_n"] == pytest.approx(103.0)
+    assert row_a["avg_vs_rest"] == pytest.approx(91.0)
+    assert row_a["avg_delta_vs_rest"] == pytest.approx(12.0)
+    # Doppelquote: 12/20 = 60% vs 12/30 = 40% -> +20.0 pp!
+    assert row_a["dbl_delta_vs_rest_pp"] == pytest.approx(20.0)
+    con.close()
+
 
 
 

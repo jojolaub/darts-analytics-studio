@@ -346,3 +346,135 @@ def real_pdc_woe_by_opponent_rank(
         """,
         [start_year, min_tv_matches],
     )
+
+
+def performance_vs_pit_top_n(
+    con: duckdb.DuckDBPyConnection,
+    top_n: int = 16,
+    tournament_scope: str = "all",
+    year: int | None = None,
+    min_matches_top_n: int = 2,
+    min_matches_rest: int = 2,
+) -> pl.DataFrame:
+    """Berechnet Average- & Doppelquoten-Anstieg/-Drop gegen Point-in-Time Top-N-Gegner am Spieltag.
+
+    Nutzt DuckDB ASOF LEFT JOIN auf `open_order_of_merit` (`month_end <= match_date`),
+    sodass exakt die Weltranglisten-Position des Gegners zum Zeitpunkt des jeweiligen Spiels zaehlt.
+    Vergleicht die leg-gewichtete Leistung gegen `opp_pit_rank <= top_n` mit dem sonstigen Schnitt (`> top_n`)
+    sowie dem Gesamt-Average.
+    """
+    scope_cond = tournament_where_clause(tournament_scope)
+    year_cond = "AND CAST(EXTRACT(YEAR FROM CAST(match_date AS DATE)) AS INTEGER) = ?" if year is not None else ""
+    params: list[object] = []
+    if year is not None:
+        params.append(int(year))
+    if year is not None:
+        params.append(int(year))
+    params.extend([int(top_n), int(min_matches_top_n), int(min_matches_rest)])
+
+    return query_pl(
+        con,
+        f"""
+        WITH oom_dated AS (
+            SELECT
+                CAST(month_end AS DATE) AS rank_date,
+                name,
+                CAST(position AS INTEGER) AS position
+            FROM open_order_of_merit
+        ),
+        pm AS (
+            SELECT
+                match_id,
+                CAST(match_date AS DATE) AS match_date,
+                player1_id AS player_id,
+                player1_name AS player_name,
+                player1_rank AS world_rank,
+                player2_name AS opp_name,
+                player2_rank AS static_opp_rank,
+                player1_avg AS own_avg,
+                player1_dbl_hits AS own_dbl_hits,
+                player1_dbl_attempts AS own_dbl_att,
+                (player1_legs + player2_legs) AS total_legs,
+                CASE WHEN winner_id = player1_id THEN 1 ELSE 0 END AS won
+            FROM matches
+            WHERE {scope_cond} {year_cond}
+            UNION ALL
+            SELECT
+                match_id,
+                CAST(match_date AS DATE) AS match_date,
+                player2_id AS player_id,
+                player2_name AS player_name,
+                player2_rank AS world_rank,
+                player1_name AS opp_name,
+                player1_rank AS static_opp_rank,
+                player2_avg AS own_avg,
+                player2_dbl_hits AS own_dbl_hits,
+                player2_dbl_attempts AS own_dbl_att,
+                (player1_legs + player2_legs) AS total_legs,
+                CASE WHEN winner_id = player2_id THEN 1 ELSE 0 END AS won
+            FROM matches
+            WHERE {scope_cond} {year_cond}
+        ),
+        pit AS (
+            SELECT
+                m.*,
+                COALESCE(o.position, m.static_opp_rank) AS opp_pit_rank,
+                CASE WHEN COALESCE(o.position, m.static_opp_rank) <= ? THEN 1 ELSE 0 END AS is_top_n
+            FROM pm m
+            ASOF LEFT JOIN oom_dated o
+                ON m.opp_name = o.name AND m.match_date >= o.rank_date
+        ),
+        agg AS (
+            SELECT
+                player_id,
+                player_name,
+                MIN(world_rank) AS world_rank,
+                COUNT(*) AS matches_total,
+                SUM(is_top_n) AS matches_vs_top_n,
+                SUM(1 - is_top_n) AS matches_vs_rest,
+                ROUND(AVG(CASE WHEN is_top_n = 1 THEN opp_pit_rank END), 1) AS avg_opp_pit_rank_top_n,
+                ROUND(
+                    SUM(own_avg * total_legs) / NULLIF(SUM(total_legs), 0),
+                    2
+                ) AS overall_avg,
+                ROUND(
+                    SUM(CASE WHEN is_top_n = 1 THEN own_avg * total_legs ELSE 0.0 END)
+                    / NULLIF(SUM(CASE WHEN is_top_n = 1 THEN total_legs ELSE 0 END), 0),
+                    2
+                ) AS avg_vs_top_n,
+                ROUND(
+                    SUM(CASE WHEN is_top_n = 0 THEN own_avg * total_legs ELSE 0.0 END)
+                    / NULLIF(SUM(CASE WHEN is_top_n = 0 THEN total_legs ELSE 0 END), 0),
+                    2
+                ) AS avg_vs_rest,
+                ROUND(
+                    100.0 * SUM(own_dbl_hits) / NULLIF(SUM(own_dbl_att), 0),
+                    2
+                ) AS overall_dbl_pct,
+                ROUND(
+                    100.0 * SUM(CASE WHEN is_top_n = 1 THEN own_dbl_hits ELSE 0 END)
+                    / NULLIF(SUM(CASE WHEN is_top_n = 1 THEN own_dbl_att ELSE 0 END), 0),
+                    2
+                ) AS dbl_vs_top_n_pct,
+                ROUND(
+                    100.0 * SUM(CASE WHEN is_top_n = 0 THEN own_dbl_hits ELSE 0 END)
+                    / NULLIF(SUM(CASE WHEN is_top_n = 0 THEN own_dbl_att ELSE 0 END), 0),
+                    2
+                ) AS dbl_vs_rest_pct,
+                ROUND(100.0 * AVG(CASE WHEN is_top_n = 1 THEN won END), 1) AS win_pct_vs_top_n
+            FROM pit
+            GROUP BY player_id, player_name
+            HAVING SUM(is_top_n) >= ? AND SUM(1 - is_top_n) >= ?
+        )
+        SELECT
+            *,
+            ROUND(avg_vs_top_n - avg_vs_rest, 2) AS avg_delta_vs_rest,
+            ROUND(avg_vs_top_n - overall_avg, 2) AS avg_delta_vs_overall,
+            ROUND(dbl_vs_top_n_pct - dbl_vs_rest_pct, 2) AS dbl_delta_vs_rest_pp,
+            ROUND(dbl_vs_top_n_pct - overall_dbl_pct, 2) AS dbl_delta_vs_overall_pp
+        FROM agg
+        ORDER BY avg_delta_vs_rest DESC
+        """,
+        params,
+    )
+

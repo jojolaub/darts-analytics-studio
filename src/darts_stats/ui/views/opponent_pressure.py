@@ -11,6 +11,7 @@ from darts_stats.metrics.functional_double import functional_double_rate
 from darts_stats.metrics.level_scaling import (
     performance_by_opponent_avg,
     performance_by_opponent_rank,
+    performance_vs_pit_top_n,
     real_pdc_woe_by_opponent_rank,
 )
 from darts_stats.metrics.opponent_effect import opponent_over_underperformance
@@ -170,27 +171,180 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
     # =========================================================================
     elif subview == "Level-Scaling":
         render_subview_header(
-            "Stufe 1 & Echte PDC-TV-Daten • Adaptivitaet",
-            "Level-Scaling: Spielst du gegen starke Gegner besser oder schwaecher?",
-            "Vergleicht die eigene Leistung je nach Gegner-Weltrangliste, Gegner-Tagesaverage (Pace-Coupling) & echten TV-WoE.",
+            "Point-in-Time Weltrangliste (ASOF JOIN) • Adaptivitaet",
+            "Level-Scaling: Average-Drop oder -Anstieg gegen Point-in-Time Top N",
+            "Vergleicht den eigenen Average (und Doppelquote) gegen frei waehlbare Top-N-Gegner am Spieltag mit dem sonstigen Schnitt.",
             """
-            **Berechnung der 3 Level-Scaling-Metriken:**
-            - **Nach Gegner-Rang (`Top 8 vs. Rang 17–32`):** Eigener gewichteter Match-Average (bzw. eigene Doppelquote) gegen Top-8-Gegner minus eigenen Wert gegen Rang `17–32` (`> 0` = Big-Game-Elevator, `< 0` = Frontrunner).
-            - **Hot- vs. Cold-Gegner-Delta:** Eigener Average, wenn der Gegner im selben Match `>= Hot-Schwelle` spielt, minus eigener Average bei Gegner `< Cold-Schwelle`.
-            - **Pace-Coupling (`r`):** Pearson-Korrelation zwischen eigenem Match-Average und Gegner-Match-Average (`r > 0` = Mitzieher, `r ~ 0` = Metronom).
-            - **Echte PDC TV WoE:** `tatsaechliche Siegquote minus Vorab-Erwartung` gegen Top-8-Gegner (aus 8.841 echten TV-Spielen ab 2023); **Elevation** = `WoE vs. Top 8 minus WoE vs. Rang 17+`.
+            **Berechnung der Level-Scaling-Metriken:**
+            - **Point-in-Time Top N (Drop / Anstieg):** Per `ASOF LEFT JOIN` auf `open_order_of_merit` (`month_end <= match_date`) wird fuer jedes Spiel exakt die **damalige Weltranglisten-Position des Gegners am Spieltag** bestimmt (nicht die Jahresend-Position!).
+              - `Avg gegen Top N`: Leg-gewichteter eigener 3-Dart-Average in allen Spielen mit `opp_pit_rank <= N`.
+              - `Sonstiger Avg (> Top N)`: Leg-gewichteter eigener Average in allen uebrigen Spielen (`opp_pit_rank > N`).
+              - **Drop / Anstieg:** `Avg gegen Top N minus Sonstiger Avg` (oder optional minus `Gesamt-Avg`). Positiv (blau/gruen) = steigert sich gegen Top N; negativ (rot) = Average-Drop!
+            - **Rang-Stufen-Heatmap:** Eigener Average/Doppelquote ueber die Gegner-Stufen `Top 8`, `9–16`, `17–32`.
+            - **Pace-Coupling (`r`):** Pearson-Korrelation zwischen eigenem Match-Average und Gegner-Match-Average (`r > 0` = Mitzieher).
+            - **Echte PDC TV WoE:** `tatsaechliche Siegquote minus Vorab-Erwartung` gegen Top-8-Gegner aus 8.841 echten TV-Spielen.
             """,
         )
-        c_sw, c_opt = st.columns([3.8, 1.5], vertical_alignment="center")
+        c_sw, c_opt = st.columns([4.4, 1.3], vertical_alignment="center")
         with c_sw:
             lvl_tab = st.radio(
                 "Analyse-Typ:",
-                options=["Nach Gegner-Rang (Top 8 vs. 17–32)", "Nach Gegner-Average (Pace-Coupling)", "Echte PDC TV WoE vs. Top 8"],
+                options=[
+                    "Point-in-Time Top N (Drop / Anstieg)",
+                    "Rang-Stufen-Heatmap",
+                    "Pace-Coupling (Gegner-Avg)",
+                    "Echte PDC TV WoE vs. Top 8",
+                ],
                 horizontal=True,
                 key="lvl_tab_v2",
             )
 
-        if lvl_tab.startswith("Nach Gegner-Rang"):
+        if lvl_tab.startswith("Point-in-Time"):
+            c_p1, c_p2 = st.columns([3.8, 1.9], vertical_alignment="center")
+            with c_p1:
+                preset_map = {"Top 8": 8, "Top 10": 10, "Top 16": 16, "Top 20": 20, "Top 32": 32, "Eigener Rang": 0}
+                pit_preset = st.pills(
+                    "Gegner-Rangliste (am Spieltag)",
+                    options=list(preset_map.keys()),
+                    default="Top 16",
+                    required=True,
+                    label_visibility="collapsed",
+                    key="lvl_pit_preset",
+                )
+            with c_opt, st.popover("Top-N Optionen", width="stretch"):
+                custom_n = st.slider("Frei waehlbares Top N (Rang <=):", 1, 64, 10, 1, key="lvl_pit_custom_n")
+                pit_ref = st.radio(
+                    "Vergleichs-Referenz:",
+                    options=["vs. Sonstiger Avg (> Top N)", "vs. Gesamt-Avg (alle Spiele)"],
+                    index=0,
+                    key="lvl_pit_ref",
+                )
+                pit_min_top = st.slider("Min. Spiele gegen Top N:", 1, 15, 2, 1, key="lvl_pit_min_top")
+                pit_min_rest = st.slider("Min. sonstige Spiele (> Top N):", 1, 15, 2, 1, key="lvl_pit_min_rest")
+            with c_p2:
+                pit_metric = st.radio("Kennzahl:", ["3-Dart-Average (Pkt)", "Doppelquote (pp)"], horizontal=True, key="lvl_pit_metric")
+
+            eff_top_n = custom_n if preset_map[pit_preset] == 0 else preset_map[pit_preset]
+            df_pit_raw = performance_vs_pit_top_n(
+                ctx.con,
+                top_n=eff_top_n,
+                tournament_scope=ctx.tournament_scope,
+                year=ctx.selected_season,
+                min_matches_top_n=int(pit_min_top),
+                min_matches_rest=int(pit_min_rest),
+            )
+            df_pit = ctx.filter_players(df_pit_raw)
+
+            if len(df_pit) == 0:
+                st.info(f"Zu wenige Spieler mit genuegend Spielen gegen Point-in-Time Top {eff_top_n} und Rest (Min.-Spiele in 'Top-N Optionen' senken).")
+                return
+
+            is_avg_m = pit_metric.startswith("3-Dart")
+            is_vs_rest = pit_ref.startswith("vs. Sonstiger")
+            if is_avg_m:
+                d_col = "avg_delta_vs_rest" if is_vs_rest else "avg_delta_vs_overall"
+                x_col = "avg_vs_rest" if is_vs_rest else "overall_avg"
+                y_col = "avg_vs_top_n"
+                unit_lbl = "Avg-Delta (Punkte)"
+                x_lbl = f"Sonstiger Avg (Gegner > Top {eff_top_n})" if is_vs_rest else "Eigener Gesamt-Avg"
+                y_lbl = f"Eigener Avg gegen PIT Top {eff_top_n}"
+            else:
+                d_col = "dbl_delta_vs_rest_pp" if is_vs_rest else "dbl_delta_vs_overall_pp"
+                x_col = "dbl_vs_rest_pct" if is_vs_rest else "overall_dbl_pct"
+                y_col = "dbl_vs_top_n_pct"
+                unit_lbl = "Doppel-Delta (pp)"
+                x_lbl = f"Sonstige Doppel % (Gegner > Top {eff_top_n})" if is_vs_rest else "Eigene Gesamt-Doppel %"
+                y_lbl = f"Eigene Doppel % gegen PIT Top {eff_top_n}"
+
+            df_pit_sorted = df_pit.sort(d_col, descending=True)
+
+            c_l, c_r = st.columns([1.12, 1.05], gap="medium")
+            with c_l:
+                fig_pd = px.bar(
+                    df_pit_sorted.head(20).to_pandas(),
+                    x=d_col,
+                    y="player_name",
+                    orientation="h",
+                    color=d_col,
+                    color_continuous_scale=[[0, "#F43F5E"], [0.5, "#334155"], [1, "#10B981"]],
+                    color_continuous_midpoint=0.0,
+                    text=d_col,
+                    title=f"Anstieg / Drop gegen Point-in-Time Top {eff_top_n} ({'vs. Sonstige' if is_vs_rest else 'vs. Gesamt'})",
+                    labels={d_col: unit_lbl, "player_name": ""},
+                    hover_data=[
+                        "avg_vs_top_n",
+                        "avg_vs_rest",
+                        "overall_avg",
+                        "matches_vs_top_n",
+                        "matches_vs_rest",
+                        "avg_opp_pit_rank_top_n",
+                        "win_pct_vs_top_n",
+                    ],
+                )
+                fig_pd.add_vline(x=0, line_dash="dash", line_color="#64748B")
+                fig_pd.update_layout(yaxis={"categoryorder": "total ascending"}, coloraxis_showscale=False)
+                st.plotly_chart(style_fig(fig_pd, height=ctx.chart_h), width="stretch")
+
+            with c_r:
+                r_pit_view = st.pills(
+                    "Rechte PIT-Ansicht",
+                    options=["Diagonale (Sonstige vs. Top N)", "Detail-Tabelle"],
+                    default="Diagonale (Sonstige vs. Top N)",
+                    required=True,
+                    label_visibility="collapsed",
+                    key="lvl_pit_r_pill",
+                )
+                if r_pit_view.startswith("Diagonale"):
+                    fig_psc = px.scatter(
+                        df_pit_sorted.to_pandas(),
+                        x=x_col,
+                        y=y_col,
+                        size="matches_vs_top_n",
+                        color=d_col,
+                        color_continuous_scale=[[0, "#F43F5E"], [0.5, "#94A3B8"], [1, "#10B981"]],
+                        color_continuous_midpoint=0.0,
+                        text="player_name",
+                        hover_name="player_name",
+                        title=f"Sonstige Leistung (X) vs. gegen PIT Top {eff_top_n} (Y)",
+                        labels={x_col: x_lbl, y_col: y_lbl},
+                        hover_data=["matches_vs_top_n", "matches_vs_rest", "avg_opp_pit_rank_top_n", "win_pct_vs_top_n"],
+                    )
+                    fig_psc.update_traces(textposition="top center", textfont={"size": 10, "color": "#E2E8F0"})
+                    lo_v = float(min(df_pit_sorted[x_col].min(), df_pit_sorted[y_col].min())) - 1.0
+                    hi_v = float(max(df_pit_sorted[x_col].max(), df_pit_sorted[y_col].max())) + 1.0
+                    fig_psc.add_shape(
+                        type="line",
+                        x0=lo_v,
+                        y0=lo_v,
+                        x1=hi_v,
+                        y1=hi_v,
+                        line={"color": "rgba(148,163,184,0.40)", "dash": "dash"},
+                    )
+                    fig_psc.update_layout(coloraxis_showscale=False)
+                    st.plotly_chart(style_fig(fig_psc, height=ctx.chart_h - 38), width="stretch")
+                else:
+                    st.dataframe(
+                        df_pit_sorted.with_row_index("#", offset=1)
+                        .select(
+                            [
+                                "#",
+                                pl.col("player_name").alias("Spieler"),
+                                pl.col(d_col).alias("Delta"),
+                                pl.col("avg_vs_top_n").alias(f"Avg Top {eff_top_n}"),
+                                pl.col("avg_vs_rest").alias("Avg Rest"),
+                                pl.col("dbl_delta_vs_rest_pp").alias("Dbl-Delta"),
+                                pl.col("matches_vs_top_n").alias(f"Sp. Top {eff_top_n}"),
+                                pl.col("matches_vs_rest").alias("Sp. Rest"),
+                                pl.col("win_pct_vs_top_n").alias("Win% Top N"),
+                            ]
+                        )
+                        .to_pandas(),
+                        width="stretch",
+                        hide_index=True,
+                        height=ctx.chart_h - 38,
+                    )
+
+        elif lvl_tab.startswith("Rang-Stufen"):
             with c_opt:
                 lvl_m = st.radio("Kennzahl:", ["Average", "Doppel %"], horizontal=True, key="lvl_metric_v2")
             df_bk_raw, df_sum_raw = performance_by_opponent_rank(
@@ -230,7 +384,7 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
                     fig_hm = px.imshow(piv, text_auto=".1f", color_continuous_scale="Blues", aspect="auto", title=f"Heatmap: {lvl_m} je Gegner-Stufe")
                     st.plotly_chart(style_fig(fig_hm, height=ctx.chart_h_tall), width="stretch")
 
-        elif lvl_tab.startswith("Nach Gegner-Average"):
+        elif lvl_tab.startswith("Pace-Coupling"):
             with c_opt, st.popover("Schwellenwerte", width="stretch"):
                 hot_th = st.slider("Heisser Gegner (>=", 93.0, 101.0, 96.0, 0.5, key="hot_th_v2")
                 cold_th = st.slider("Kalter Gegner (<", 85.0, 93.0, 90.0, 0.5, key="cold_th_v2")
