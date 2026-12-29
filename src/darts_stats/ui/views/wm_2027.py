@@ -70,12 +70,12 @@ def render_wm_2027(ctx: DashboardContext) -> None:
             f"2027 PDC World Championship • Stand: {wm_full_data.get('last_updated', 'Cache')} • {len(df_wm_matches)} Spiele",
             "WM 2027 Live-Tracker im Satzmodus (LMEI)",
             "Zwei-Ebenen-Win-Probability (inkl. Tie-Break im Entscheidungssatz), Live-Spannungskurve und 5-Saeulen-Profil.",
-            """
-            **Wie funktioniert die Satzmodus-Live-Engine?**
-            - **Zwei-Ebenen-Win-Probability:** Normale Saetze gehen *First to 3 Legs*; der Entscheidungssatz nutzt die echte WM-Tie-Break-Regel (*2 Legs Vorsprung bis 5:5 Sudden Death*).
-            - **Live-Leverage (`0–100`):** Misst, wie stark *genau das aktuell laufende Leg* die Match-Siegwahrscheinlichkeit verschiebt.
-            - **Live Watch-Now Score (`LMEI`):** `45 % Running Quality & Drama (mit Early-Leg-Shrinkage) + 35 % Live-Leverage + 20 % WM-Prestige`.
-            - **Live-Feed:** Per `Live von dartn.de laden` wird automatisch das naechste/laufende Spiel aus der aktuellen Session geladen; zusaetzlich kannst du im Ticker-Popover eine eigene Live-JSON-URL anbinden oder einzelne Legs live weiterschalten.
+            r"""
+            **Mathematische Formeln (Satzmodus-Live-Engine):**
+            - **Live-Leverage im Stand $(s_1, s_2, l_1, l_2)$:**
+            $$\text{Lev} = \left|P(\text{Win} \mid l_1+1) - P(\text{Win} \mid l_2+1)\right|, \qquad \text{LevScore} = \min(100,\; 140 \cdot \text{Lev})$$
+            - **Live Watch-Now Score (`LMEI`, mit Early-Leg-Shrinkage $\lambda = \frac{n}{n+3}$):**
+            $$\text{LMEI} = 0{,}45 \cdot S_{\text{running}}(\lambda) + 0{,}35 \cdot \text{LevScore} + 0{,}20 \cdot S_{\text{prestige}}$$
             """,
         )
 
@@ -231,14 +231,11 @@ def render_wm_2027(ctx: DashboardContext) -> None:
             f"WM 2027 • {len(df_wm_matches)} gespielte Partien (Quelle: dartn.de)",
             "WM 2027 Spiel-Rangliste & Sofort-Inspector",
             "Links alle WM-Spiele filtern und anklicken — rechts erscheinen sofort die Detail-KPIs und das 5-Saeulen-Profil.",
-            """
-            **Berechnung des WM-2027-Satzmodus-Match-Scores (`0–100`) aus den echten `dartn.de`-Satz-Legs:**
-            `Score = 38 % Satz-Drama + 22 % Leg-Intensitaet + 15 % Spielniveau + 12 % Highlights + 13 % WM-Prestige`
-            - **Satz-Drama (38 %):** Satz-Enge, Satz-Fuehrungswechsel, Comeback-Tiefe, Satz-GEI-Win-Prob-Swings, Final-Set Tie-Break & Sudden Death (`6:5` / `5:6`).
-            - **Leg-Intensitaet (22 %):** Anzahl `3:2`-Satz-Decider + durchschnittliche Legs pro Satz + Gesamt-Leg-Laenge.
-            - **Spielniveau (15 %):** Parity-adjustierter Average (`0.6*min + 0.4*max`) aus den echten 2026er PDC-Saisondaten.
-            - **Highlights & Upset (12 %):** Bonus fuer Setzlisten-Upsets + Sudden-Death-Finish.
-            - **WM-Prestige (13 %):** Basiswert `65` + Runden-Bonus (`Runde 1` bis `Finale`).
+            r"""
+            **Vollstaendige WM-2027-Satzmodus-Formel (`0–100`):**
+            $$\text{WM-Score} = 0{,}38\,S_{\text{Satz}} + 0{,}22\,S_{\text{Leg}} + 0{,}15\,S_{\text{Niveau}} + 0{,}12\,S_{\text{High}} + 0{,}13\,S_{\text{Prestige}}$$
+            - $S_{\text{Satz}}$: Satz-Enge, GEI-Swings ($\sum |\Delta P(\text{Win})|$), Comebacks, Tie-Break & Sudden Death (`6:5`).
+            - $S_{\text{Leg}}$: `3:2`-Satz-Decider & Gesamt-Leg-Laenge; $S_{\text{Niveau}}$: Parity-Avg $0{,}6\min + 0{,}4\max$.
             """,
         )
 
@@ -350,10 +347,10 @@ def render_wm_2027(ctx: DashboardContext) -> None:
             f"WM 2027 • {len(df_wm_sessions)} gespielte Sessions",
             "WM 2027 Session-Rangliste & Einzelspiel-Drilldown",
             "Klicke links auf eine Session (Balken oder Zeile) — rechts erscheinen sofort alle Einzelspiele dieser Session ohne Scrollen.",
-            """
-            **Berechnung des WM Session Scores (`0–100`):**
-            `Session Score = sum(Match Scores aller beendeten Spiele der Session) / Anzahl Spiele der Session`
-            - Jeder Klick auf einen Balken links oder eine Zeile in der 25-Sessions-Tabelle oeffnet rechts alle Einzelspiele dieser Session mit ihren exakten Satz-Legs und Einzel-Scores.
+            r"""
+            **Mathematische Formel des WM Session Scores (`0–100`):**
+            $$\text{SessionScore}_s = \frac{1}{|M_s|} \sum_{m \in M_s} \text{WM-Score}_m$$
+            Arithmetischer Mittelwert aller beendeten Satzmodus-Match-Scores der Session $s$.
             """,
         )
 

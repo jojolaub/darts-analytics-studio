@@ -48,11 +48,9 @@ def _render_doubles_subview(ctx: DashboardContext) -> None:
             f"100 % Echte PDC-Daten • {dbl_season_opt} • {dbl_rank_lbl}",
             "Doppelfelder gesamt: Welche Doppel haben die beste Trefferquote?",
             "Vergleicht die echten PDC-Trefferquoten und Versuchsanteile aller Doppelfelder (D20, D16, D8, D10, D4, DB ...).",
-            """
-            **Berechnung (100 % echte PDC-Daten aus `open_player_doubles`):**
-            - **Trefferquote (%):** `sum(Treffer) / sum(Versuche) * 100` ueber alle Spieler im gewaehlten Jahr & Ranglisten-Kreis.
-            - **Anteil aller Doppel-Darts (%):** `Versuche auf dieses Doppelfeld / Summe aller Doppel-Versuche * 100`.
-            - **Hinweis zu 'Alle Jahre':** Nutzt exakt die offizielle PDC-Gesamtzeile (`season = 0`), damit keine Saison doppelt gezaehlt wird.
+            r"""
+            **Mathematische Formeln (`open_player_doubles`, `season = 0` fuer Gesamt):**
+            $$\text{Hit\%}_d = 100 \cdot \frac{\sum_{p} \text{Hits}_{p,d}}{\sum_{p} \text{Attempts}_{p,d}}, \qquad \text{Share\%}_d = 100 \cdot \frac{\sum_{p} \text{Attempts}_{p,d}}{\sum_{d'}\sum_{p} \text{Attempts}_{p,d'}}$$
             """,
         )
 
@@ -244,12 +242,11 @@ def _render_checkouts_subview(ctx: DashboardContext) -> None:
         kicker,
         f"Beste Checkouts im Bereich {lo}–{hi} (sortiert nach Checkout-Quote)",
         subtitle,
-        """
-        **Berechnung der Checkout-Quoten:**
-        - **Checkout-Quote (%):** `Anzahl erfolgreicher Checkouts / Anzahl Aufnahmen auf diesem Restscore * 100`.
-        - **Bust (%):** `Anzahl ueberworfener Aufnahmen (Busts) / Anzahl Aufnahmen auf diesem Restscore * 100`.
-        - **100 % Echte PDC Gesamt (`open_checkout_by_score`):** Empirische Quoten ueber Hunderttausende echte PDC-Aufnahmen (ohne die 7 Bogey-Zahlen `169, 168, 166, 165, 163, 162, 159`) inkl. Standard-Finishweg (`Standard-Route`).
-        - **Nach Turnier & Jahr (Visit-Logs):** Berechnet dieselben Quoten live gefiltert auf Turnier, Jahr, Major/TV/Floor und Gegner-Qualitaet.
+        r"""
+        **Mathematische Formeln je Restscore $s \in [2, 170] \setminus \{159, 162, 163, 165, 166, 168, 169\}$:**
+        $$\text{Checkout\%}_s = 100 \cdot \frac{\text{Checkouts}_s}{\text{Visits}_s}, \qquad \text{Bust\%}_s = 100 \cdot \frac{\text{Busts}_s}{\text{Visits}_s}$$
+        - **100 % Echte PDC Gesamt:** Empirische Basis aus `open_checkout_by_score` inkl. `Standard-Route`.
+        - **Visit-Logs:** Identische Formel, live gefiltert auf Turnier, Jahr, Major/TV/Floor und Gegner-Rang.
         """,
     )
 
@@ -345,14 +342,11 @@ def _render_tour_trends_subview(ctx: DashboardContext) -> None:
             f"100 % Echte PDC Tour-Statistiken • {SERIES_LABELS[chosen_series]} • {tour_year_opt}",
             "Tour-Gesamtstats: Scoring, Anwurf-Vorteil, Turnier-Vergleich & Leg-Laengen",
             "Makro-Kennzahlen ueber alle PDC-Spieler hinweg — filterbar nach Turnierserie (WM, Premier League, Matchplay, ET, Floor) und Jahr.",
-            """
-            **Berechnung der Tour-Gesamtstats (100 % echte PDC-Daten):**
-            - **Tour Winning-Avg:** `501 * 3 / gewichteter Durchschnitt(Darts pro gewonnenem Leg)`.
-            - **Tour-Doppelquote & Decider-Clutch:** `sum(Treffer) / sum(Versuche) * 100` (gesamt bzw. nur in Deciding Legs).
-            - **180er- & 140+-Rate:** `sum(180) / sum(Aufnahmen)` bzw. `(sum(140-179) + sum(180)) / sum(Aufnahmen)`.
-            - **Anwurf-Vorteil (`Hold %`):** `sum(Holds) / sum(Legs bei eigenem Anwurf) * 100` (Gegenstueck: `Break % = sum(Breaks) / sum(Legs gegen Anwurf)`).
-            - **12-/15-Darter-Anteil:** Anteil aller gewonnenen Legs, die in `<= 12` bzw. `<= 15` Darts beendet wurden.
-            - **Leg-Laengen (`TV vs. Floor`):** Exakte prozentuale Verteilung gewonnener Legs von `9` bis `24+` Darts aus `open_leg_lengths`.
+            r"""
+            **Mathematische Formeln (100 % echte PDC-Daten):**
+            $$\text{Winning-Avg} = \frac{501 \cdot 3}{\frac{\sum_p (\text{Darts/Leg}_p \cdot L^{\text{won}}_p)}{\sum_p L^{\text{won}}_p}}, \qquad \text{Hold\%} = 100 \cdot \frac{\sum_p \text{Holds}_p}{\sum_p L^{\text{throw}}_p}$$
+            $$\text{Dbl\%} = 100 \cdot \frac{\sum_p H_p}{\sum_p A_p}, \qquad \text{140+\%} = 100 \cdot \frac{\sum_p (b_{140\text{–}179,p} + b_{180,p})}{\sum_p V_p}$$
+            - **Leg-Laengen (`TV vs. Floor`):** $P(\text{Darts} = d \mid \text{Stage}) = 100 \cdot \frac{\text{Legs}_{d,\text{Stage}}}{\sum_{d'} \text{Legs}_{d',\text{Stage}}}$.
             """,
         )
 

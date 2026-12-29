@@ -9,6 +9,7 @@ Verwendung im VS Code Terminal:
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import signal
 import subprocess
@@ -83,9 +84,12 @@ def main() -> int:
 
     proc: subprocess.Popen[bytes] | None = None
     if _is_healthy(url):
-        print(f"[Preview] Dashboard laeuft bereits auf {url}")
+        print(f"[Preview] Dashboard laeuft bereits: {url}", flush=True)
     else:
-        print(f"[Preview] Starte Streamlit Live-Preview auf {url} ...")
+        print(f"[Preview] Starte Streamlit auf {url} (keine Terminal-Eingabe noetig) ...", flush=True)
+        env = os.environ.copy()
+        env["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
+        env["STREAMLIT_SERVER_HEADLESS"] = "true"
         cmd = [
             sys.executable,
             "-m",
@@ -97,38 +101,24 @@ def main() -> int:
             "--server.headless=true",
             "--browser.gatherUsageStats=false",
         ]
-        proc = subprocess.Popen(cmd, cwd=ROOT_DIR)
+        # stdin=DEVNULL verhindert jede blockierende Rueckfrage im Terminal (z. B. Streamlit Email-Prompt)
+        proc = subprocess.Popen(cmd, cwd=ROOT_DIR, env=env, stdin=subprocess.DEVNULL)
         for _ in range(60):
             if _is_healthy(url):
                 break
             if proc.poll() is not None:
-                print("[Preview] Fehler: Streamlit-Prozess wurde unerwartet beendet.")
+                print("[Preview] Fehler: Streamlit-Prozess wurde unerwartet beendet.", flush=True)
                 return 1
             time.sleep(0.35)
         else:
-            print("[Preview] Timeout beim Warten auf den lokalen Server.")
+            print("[Preview] Timeout beim Warten auf den lokalen Server.", flush=True)
             proc.terminate()
             return 1
 
-    print()
-    print("=" * 68)
-    print(f"  DARTS ANALYTICS STUDIO READY:  {url}")
-    print("-" * 68)
-    print("  VS Code Preview (direkt im Editor):")
-    print(f"    -> Strg + Klick auf {url}  ODER")
-    print("    -> Strg+Shift+P -> 'Simple Browser: Show' -> URL einfuegen")
-    print("  Vollbild:")
-    print("    -> Klick auf 'Vollbild' oben rechts im Dashboard (oder F11)")
-    print("  Beenden: Strg + C in diesem Terminal")
-    print("=" * 68)
-    print()
+    print(f"[Preview] READY -> {url}  (Beenden: Strg+C)", flush=True)
 
     if args.fullscreen or args.app:
         _open_preview_window(url, fullscreen=args.fullscreen, app_mode=args.app)
-    elif not args.no_browser:
-        # Im Standard-VS-Code-Modus nicht ungefragt externes Fenster aufreissen,
-        # sondern nur bei explizitem --fullscreen / --app; VS Code erkennt die URL im Terminal automatisch.
-        pass
 
     if proc is None:
         return 0

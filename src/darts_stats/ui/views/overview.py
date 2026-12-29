@@ -301,13 +301,12 @@ def render_overview(ctx: DashboardContext) -> None:
             )
         with c_n2, st.popover("Explain", width="stretch"):
             st.markdown(
-                """
-                **Berechnung der 5 Hero-KPIs auf der Startseite:**
-                - **WM 2027 • Live / Naechstes:** Automatisch erkannte naechste/laufende Partie aus den echten `dartn.de`-Sessions.
-                - **WM 2027 • Top-Session:** Hoechster **Session Score** = arithmetischer Durchschnitt aller Satzmodus-Match-Scores einer WM-Session.
-                - **Champion-DNA #1 (PDC):** 5-Saeulen-Index (`0–100`) aus Top-10-Siegquote (`25 %`), TV Hold+Break (`25 %`), 12-Darter-Ceiling (`20 %`), TV Coin-Flip-Clutch (`15 %`) & Match-Timing (`15 %`).
-                - **Gegner-Avg-Druck #1:** `Gegner-Avg gegen Spieler A minus Gegner-Jahres-Avg` (ohne Selbst-Leakage; negativ = Gegner spielt schwaecher als normal).
-                - **Top Punish Score:** `50 + 2.5 * xCO-Delta` (`0–100`) — Checkout-Ueberperformance direkt nach einem vergebenen Gegner-Doppel gegenueber dem echten PDC-Erwartungswert (`open_checkout_by_score`).
+                r"""
+                **Mathematische Berechnung der 5 Hero-KPIs:**
+                - **WM Top-Session:** $\text{SessionScore} = \frac{1}{M}\sum_{m=1}^{M} \text{MatchScore}_m$
+                - **Champion-DNA (0–100):** $0{,}25\,S_{\text{Top10}} + 0{,}25\,S_{\text{TV-HB}} + 0{,}20\,S_{\text{12D}} + 0{,}15\,S_{\text{Clutch}} + 0{,}15\,S_{\text{Timing}}$
+                - **Gegner-Avg-Druck:** $\Delta_{\text{Opp}} = \frac{\sum_j L_j (\text{Avg}_{B \to A, j} - \overline{\text{Avg}}_{B,-A})}{\sum_j L_j}$ (leg-gewichtet, ohne Selbst-Leakage)
+                - **Top Punish Score:** $\text{clip}\!\left(50 + 2{,}5 \cdot (\text{Finish\%}_{\text{Punish}} - \text{xCO\%}_{\text{PDC}}),\; 0,\; 100\right)$
                 """
             )
         categories = [

@@ -68,13 +68,12 @@ def render_player_dna(ctx: DashboardContext) -> None:
             f"100 % Echte PDC-Daten • Zeitfenster {dna_seasons[0]}–{dna_seasons[-1]}",
             "Champion-DNA: Warum Weltklasse-Spieler Titel gewinnen",
             "Kombiniert Top-10-Siegquote, TV Hold+Break, 12-Darter Ceiling, TV Coin-Flip Clutch & Match-Timing.",
-            """
-            **Die 5 Saeulen des Champion-DNA-Index (0–100):**
-            1. **Top-10-Siegquote (25 %):** Direkte H2H-Bilanz gegen Top-10-Spieler.
-            2. **TV Hold+Break & Stage-Retention (25 %):** Leg-Kontrolle auf TV statt nur auf dem Floor.
-            3. **12-Darter Kill-Shot-Ceiling (20 %):** Anteil gewonnener Legs in `<= 12 Darts`.
-            4. **TV Coin-Flip Clutch (15 %):** Siegquote in engen TV-Matches (`Win-Prob <= 55 %`).
-            5. **Match-Timing & Power/Low (15 %):** `Match-Siegquote minus Leg-Siegquote` + `140+ / <60`.
+            r"""
+            **Vollstaendige Champion-DNA-Formel (0–100):**
+            $$\text{DNA} = 0{,}25\,S_{\text{Top10}} + 0{,}25\,S_{\text{TV-HB}} + 0{,}20\,S_{\text{12D}} + 0{,}15\,S_{\text{CoinFlip}} + 0{,}15\,S_{\text{Timing}}$$
+            - $S_{\text{Top10}}$: H2H-Siegquote $\frac{\sum \text{Wins}_{\text{Top10}}}{\sum \text{Matches}_{\text{Top10}}}$; $S_{\text{TV-HB}}$: $\text{Hold\%}_{\text{TV}} + \text{Break\%}_{\text{TV}}$ & Stage-Retention.
+            - $S_{\text{12D}}$: Anteil gewonnener Legs $\le 12$ Darts; $S_{\text{CoinFlip}}$: TV-Siegquote bei $\hat{p}_i \le 0{,}55$.
+            - $S_{\text{Timing}}$: $(\text{MatchWin\%} - \text{LegWin\%})$ & $\frac{\text{140+}}{\text{<60}}$.
             """,
         )
         if len(df_dna) == 0:
@@ -148,12 +147,10 @@ def render_player_dna(ctx: DashboardContext) -> None:
             "Stage-Retention & Explosions-Ceiling • 100 % Echte PDC-Daten",
             "Das Nijman-Paradoxon (Floor vs. TV) & 12-Darter Kill-Shot-Ceiling",
             "Links: Wer verliert auf TV-Buehnen gegenueber dem Floor? Rechts: 12-Darter-Ceiling oder Match-Timing.",
-            """
-            **Berechnung der Kennzahlen (100 % echte PDC-Daten):**
-            - **Floor vs. TV Hold+Break (links):** `Hold % + Break %` auf ProTour Floor (X) vs. TV-Buehne (Y). **Stage-Retention** = `TV Hold+Break minus Floor Hold+Break` (unterhalb der Diagonale = TV-Abfall).
-            - **12-Darter Ceiling (rechts, Modus 1):** Anteil gewonnener Legs in `<= 12 Darts` vs. `<= 15 Darts` (`legs_12 / legs_won_tracked`).
-            - **Power-to-Low Ratio (rechts, Modus 2 X):** `(140–179 + 180) / Aufnahmen < 60` (`> 1.0` = mehr Big Scores als Ausreisser unter 60).
-            - **Match-Timing-Effizienz (rechts, Modus 2 Y):** `Match-Siegquote (%) minus Leg-Siegquote (%)` — misst, wer die entscheidenden Legs gewinnt.
+            r"""
+            **Mathematische Formeln:**
+            $$\text{Stage-Retention} = (\text{Hold\%}_{\text{TV}} + \text{Break\%}_{\text{TV}}) - (\text{Hold\%}_{\text{Floor}} + \text{Break\%}_{\text{Floor}})$$
+            $$\text{Power/Low} = \frac{b_{140\text{–}179} + b_{180}}{b_{0\text{–}59}}, \qquad \text{Match-Timing} = \text{MatchWin\%} - \text{LegWin\%}$$
             """,
         )
         if len(df_dna) == 0:
@@ -232,10 +229,10 @@ def render_player_dna(ctx: DashboardContext) -> None:
             "Gegner-Ceiling & Enge TV-Matches • 8.841 echte TV-Spiele",
             "Bilanz gegen die Top 10 & Siegquote in engen TV-Coin-Flips",
             "Links: Direkte H2H-Siegquote gegen Top-10-Spieler. Rechts: Siegquote bei Vorab-Win-Prob <= 55 % auf TV.",
-            """
-            **Berechnung (100 % echte PDC-Daten):**
-            - **H2H-Siegquote vs. Top 10 (links):** `Siege gegen aktuelle Top-10-Spieler / alle H2H-Matches gegen Top 10 * 100` (Farbe = **Drop vs. Gesamtsiegquote** in pp).
-            - **TV Coin-Flip & Underdog-Siegquote (rechts):** Aus 8.841 echten TV-Spielen (`open_predictions_backtest`) alle Matches mit **Vorab-Siegwahrscheinlichkeit `<= 55 %`**; Farbe = **TV Wins Over Expected (`WoE = tatsaechliche Siegquote - erwartete Siegquote`)**.
+            r"""
+            **Mathematische Formeln (100 % echte PDC-Daten):**
+            $$\text{Win\%}_{\text{Top10}} = 100 \cdot \frac{\sum_{j \in \text{Top10}} \text{Wins}_j}{\sum_{j \in \text{Top10}} \text{Matches}_j}, \qquad \text{TV-WoE} = \frac{100}{N} \sum_{i=1}^{N} (y_i - \hat{p}_i)$$
+            - **Coin-Flip-Quote:** $\frac{100}{|C|} \sum_{i \in C} y_i$ ueber alle TV-Spiele $C$ mit Vorab-Siegwahrscheinlichkeit $\hat{p}_i \le 0{,}55$.
             """,
         )
         if len(df_dna) == 0:
@@ -289,13 +286,10 @@ def render_player_dna(ctx: DashboardContext) -> None:
             "Stufe 2 • Multi-Faktor-Rating",
             "Match Rating v1 (0–100) & 4-Saeulen-Profil",
             "40 % Unpressured Scoring (>170), 30 % Functional Finishing, 20 % Clutch unter Druck, 10 % Konstanz.",
-            """
-            **Berechnung des Match Rating v1 (`0–100`):**
-            `Rating = 40 % Scoring (>170) + 30 % Functional Finishing + 20 % Clutch + 10 % Konstanz`
-            - **Unpressured Scoring (40 %):** 3-Dart-Average rein bei Restscore `> 170` (ohne Doppel-Pech), normiert auf `0–100`.
-            - **Functional Finishing (30 %):** `Checkouts / Aufnahmen mit >= 1 Doppel-Dart`, normiert auf `0–100`.
-            - **Clutch (20 %):** Functional Doppelquote unter Druck (`Gegner < 100` oder Deciding Leg).
-            - **Konstanz (10 %):** Anteil `100+`-Aufnahmen minus Anteil `< 45`-Ausreisser im Scoring (`Rest > 170`).
+            r"""
+            **Vollstaendige Match-Rating-v1-Formel (0–100):**
+            $$\text{Rating}_{v1} = 0{,}40\,S_{\text{Score}>170} + 0{,}30\,S_{\text{FuncDbl}} + 0{,}20\,S_{\text{Clutch}} + 0{,}10\,S_{\text{Konst}}$$
+            - **Scoring ($>170$):** $3 \cdot \frac{\sum_{v: r_v > 170} \text{pts}_v}{\sum_{v: r_v > 170} \text{darts}_v}$; **FuncDbl:** $\frac{\text{Checkouts}}{\text{Doppel-Aufnahmen}}$; **Konstanz:** $\%_{100+} - \%_{<45}$.
             """,
         )
         if len(ctx.df_rating) == 0:

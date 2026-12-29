@@ -60,12 +60,10 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Stufe 1 • Gegner-Impact ohne Selbst-Leakage",
             "Gegner Over-/Underperformance gegen Spieler A",
             "Wie stark weichen Average und Checkout-Quote der Gegner gegen Spieler A von ihrem eigenen Jahresschnitt ab?",
-            """
-            **Berechnung ohne Selbst-Leakage (gewichtet nach Legs bzw. Doppel-Darts):**
-            Fuer jedes Match von Spieler A gegen Gegner B wird B's Leistung gegen A mit B's eigenem Schnitt aus *allen anderen Spielen* verglichen:
-            - **Absolute Abweichung (Default):** `Gegner-Avg gegen A minus Gegner-Jahres-Avg` (in Punkten) bzw. `Gegner-Doppelquote gegen A minus Gegner-Jahres-Doppelquote` (in pp).
-            - **Relative Abweichung (%):** `(Gegner-Wert gegen A / Gegner-Baseline - 1) * 100`.
-            - **Interpretation:** **Negativ (gruen)** = Gegner spielt schwaecher als normal gegen A; **Positiv (rot)** = Gegner laeuft gegen A heiss.
+            r"""
+            **Mathematische Formel (leg-/dart-gewichtet, ohne Selbst-Leakage):**
+            $$\Delta_{\text{Avg}}(A) = \frac{\sum_{j} L_j \cdot \left(\text{Avg}_{B_j \to A} - \overline{\text{Avg}}_{B_j,\,-A}\right)}{\sum_{j} L_j}, \qquad Q_{\text{Avg}}(A) = \frac{\sum_j L_j\,\text{Avg}_{B_j \to A}}{\sum_j L_j\,\overline{\text{Avg}}_{B_j,\,-A}}$$
+            Analog fuer die Gegner-Checkout-Quote (gewichtet mit Doppel-Darts $D_j$). Negatives $\Delta$ ($Q < 1$) = Gegner spielt gegen $A$ schwaecher als im eigenen Schnitt.
             """,
         )
         df_opp = ctx.filter_players(
@@ -174,15 +172,10 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Point-in-Time Weltrangliste (ASOF JOIN) • Adaptivitaet",
             "Level-Scaling: Average-Drop oder -Anstieg gegen Point-in-Time Top N",
             "Vergleicht den eigenen Average (und Doppelquote) gegen frei waehlbare Top-N-Gegner am Spieltag mit dem sonstigen Schnitt.",
-            """
-            **Berechnung der Level-Scaling-Metriken:**
-            - **Point-in-Time Top N (Drop / Anstieg):** Per `ASOF LEFT JOIN` auf `open_order_of_merit` (`month_end <= match_date`) wird fuer jedes Spiel exakt die **damalige Weltranglisten-Position des Gegners am Spieltag** bestimmt (nicht die Jahresend-Position!).
-              - `Avg gegen Top N`: Leg-gewichteter eigener 3-Dart-Average in allen Spielen mit `opp_pit_rank <= N`.
-              - `Sonstiger Avg (> Top N)`: Leg-gewichteter eigener Average in allen uebrigen Spielen (`opp_pit_rank > N`).
-              - **Drop / Anstieg:** `Avg gegen Top N minus Sonstiger Avg` (oder optional minus `Gesamt-Avg`). Positiv (blau/gruen) = steigert sich gegen Top N; negativ (rot) = Average-Drop!
-            - **Rang-Stufen-Heatmap:** Eigener Average/Doppelquote ueber die Gegner-Stufen `Top 8`, `9–16`, `17–32`.
-            - **Pace-Coupling (`r`):** Pearson-Korrelation zwischen eigenem Match-Average und Gegner-Match-Average (`r > 0` = Mitzieher).
-            - **Echte PDC TV WoE:** `tatsaechliche Siegquote minus Vorab-Erwartung` gegen Top-8-Gegner aus 8.841 echten TV-Spielen.
+            r"""
+            **Mathematische Formeln (Point-in-Time `ASOF LEFT JOIN`, $t_{\text{rank}} \le t_{\text{match}}$):**
+            $$\text{Avg}_{\le N} = \frac{\sum_{j:\, r^{\text{opp}}_j \le N} L_j \cdot \text{Avg}_j}{\sum_{j:\, r^{\text{opp}}_j \le N} L_j}, \qquad \Delta_{\text{Top}N} = \text{Avg}_{\le N} - \text{Avg}_{> N}$$
+            - **Pace-Coupling:** $r = \text{Corr}(\text{Avg}_{\text{eigen}},\, \text{Avg}_{\text{gegner}})$; **TV-WoE:** $\frac{100}{M}\sum_{i=1}^M (y_i - \hat{p}_i)$.
             """,
         )
         c_sw, c_opt = st.columns([4.4, 1.3], vertical_alignment="center")
@@ -466,11 +459,9 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Stufe 2 • Druck-Resilienz & Abschluss-Effizienz",
             "Pressure Swing (Unter Druck vs. Ohne Druck) & Functional Double",
             "Misst, wer seine Functional Doppelquote unter Gegnerdruck steigert — und wer unter Druck einbricht.",
-            """
-            **Berechnung (Stufe 2 Visit-Telemetrie):**
-            - **Functional Doppelquote (%):** `Checkouts / Aufnahmen mit >= 1 Doppel-Dart * 100` (zaehlt Leg-Gewinn pro Aufnahme statt Treffer pro Dart).
-            - **Klassische Doppelquote (%):** `Checkouts / gesamt geworfene Doppel-Darts * 100`.
-            - **Pressure Swing (pp):** `Functional Double % (gewaehlte Druck-Stufe)` minus `Functional Double % (Ohne Druck: Gegner > 170)`. Positiv = staerker unter Druck; negativ = Einbruch unter Druck.
+            r"""
+            **Mathematische Formeln (Stufe 2 Visit-Telemetrie):**
+            $$\text{FuncDbl\%} = 100 \cdot \frac{\sum \mathbb{1}_{\text{Checkout}}}{\sum \mathbb{1}_{\text{DblAtt} \ge 1}}, \qquad \text{PressureSwing} = \text{FuncDbl\%}_{\text{Druck}} - \text{FuncDbl\%}_{\text{Opp} > 170}$$
             """,
         )
         p_modes = {
@@ -574,12 +565,10 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Stufe 2 • Echte PDC xCO-Gewichtung",
             "Punish-Checkout nach vergebenen Gegner-Doppeln",
             "Links: Tatsaechliche Punish-Quote vs. PDC-Erwartung (xCO-Delta). Rechts: Functional Double direkt nach Gegner-Miss vs. Normal.",
-            """
-            **Berechnung des Punish Scores (`0–100`, mit echter PDC xCO-Gewichtung):**
-            Betrachtet alle finishbaren Aufnahmen (`Rest <= 170`, kein Bogey) unmittelbar nach einem **vergebenen Gegner-Doppel**:
-            - **Punish Finish Rate (%):** `Checkouts / alle Punish-Chancen * 100`.
-            - **xCO-Delta (pp):** `Punish Finish Rate` minus **echte empirische PDC-Erwartungsquote** (`open_checkout_by_score` fuer exakt denselben Restscore). Ein 121er Punish-Checkout zaehlt dadurch viel mehr als eine 32!
-            - **Punish Score:** `clip(50 + 2.5 * xCO-Delta, 0, 100)` (`50` = Tour-Erwartung, `> 65` = Elite-Punisher).
+            r"""
+            **Mathematische Formel (mit echter PDC-Erwartungsquote $\text{xCO}(s_v)$ je Restscore $s_v$):**
+            $$\Delta_{\text{xCO}} = \frac{100}{|P|} \sum_{v \in P} \left(\mathbb{1}_{\text{Checkout},v} - \text{xCO}(s_v)\right), \qquad \text{PunishScore} = \text{clip}\!\left(50 + 2{,}5 \cdot \Delta_{\text{xCO}},\; 0,\; 100\right)$$
+            Ueber alle finishbaren Aufnahmen $P$ direkt nach einem vergebenen Gegner-Doppel (`50` = Tour-Erwartung, `> 65` = Elite-Punisher).
             """,
         )
         df_pun = ctx.filter_players(
@@ -646,13 +635,10 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Stufe 2 • Transition Telemetry",
             "Checkout-Veraenderung nach starkem Uebergang in den Finishbereich",
             "Beide Richtungen (Meine Schock-Resilienz & Gegner-Einbruch nach meinem Setup) + Eigener Flow-Boost & Setup-Architekt.",
-            """
-            **Berechnung der Transition-Metriken (Uebergang in den Finishbereich):**
-            Ein **starker Uebergang (Transition Shot)** liegt vor, wenn ein Spieler von `Rest > Ziel-Rest` mit `>= 100 / 120 / 135` Punkten direkt auf `Rest <= 60` bzw. `<= 40` stellt:
-            1. **Meine Schock-Resilienz (pp):** Meine Functional Doppelquote unmittelbar *nach starkem Gegner-Uebergang* minus meine normale Functional Doppelquote.
-            2. **Gegner-Einbruch nach meinem Setup (pp):** Functional Doppelquote *des Gegners* unmittelbar *nach meinem starken Uebergang* minus dessen Normalquote (`negativ = ich setze den Gegner unter Druck`).
-            3. **Eigener Flow-Checkout-Boost (pp):** Meine Functional Doppelquote nach meinem *eigenen* starken Uebergang minus nach holprigem Setup.
-            4. **Setup-Architekt (%):** Anteil aller Aufnahmen aus `171–240` Rest, die in einem Zug direkt auf einem **1-Dart-Doppel (`<= 40` gerade oder `50`)** landen.
+            r"""
+            **Mathematische Formeln (Transition-Event $T$: Start $> L_{\max}$, Aufnahme $\ge P_{\min}$, Rest $\le L_{\max}$):**
+            $$\Delta_{\text{Resilienz}} = \text{FuncDbl\%}_{\text{nach Opp-}T} - \text{FuncDbl\%}_{\text{Normal}}, \qquad \Delta_{\text{Schock}} = \text{FuncDbl\%}^{\text{Opp}}_{\text{nach Mein-}T} - \text{FuncDbl\%}^{\text{Opp}}_{\text{Normal}}$$
+            $$\Delta_{\text{Flow}} = \text{FuncDbl\%}_{\text{nach Eig-}T} - \text{FuncDbl\%}_{\text{NonFlow}}, \qquad \text{Architekt\%} = 100 \cdot \frac{\sum_{v \in [171,240]} \mathbb{1}_{\text{1-Dart-Dbl}}}{\sum_{v \in [171,240]} 1}$$
             """,
         )
         c_t1, c_t2, c_t3 = st.columns([1.4, 1.3, 1.3])
@@ -780,12 +766,10 @@ def render_opponent_pressure(ctx: DashboardContext) -> None:
             "Stufe 2 • Psychologie & Momentum",
             "Reaktion auf starke/schwache Gegner-Aufnahmen & Bounce-Back/Tilt",
             "Kontern nach gegnerischer 140+/180, Bestrafen schwacher Gegner-Aufnahmen (<45/<60) & eigener Tilt-Index.",
-            """
-            **Berechnung der Psychologie- & Momentum-Metriken:**
-            - **Eigene Antwort nach starkem Gegner (`>= 140 / 170 / 180`):** Eigener 3-Dart-Scoring-Average (`Rest > 170`) unmittelbar nach der starken Gegner-Aufnahme minus eigener Normal-Scoring-Average.
-            - **Bestrafung nach schwachem Gegner (`< 45 / < 60`):** Eigener 3-Dart-Scoring-Average (`Rest > 170`) unmittelbar nach schwacher Gegner-Aufnahme minus eigener Normal-Scoring-Average.
-            - **Functional Double nach Gegnerfehler:** `Checkouts / Doppel-Aufnahmen` direkt nach gegnerischem Doppel-Miss ODER schwacher Gegner-Aufnahme (`< 45 / < 60`) im Vergleich zu normalen Doppel-Aufnahmen.
-            - **Eigener Bounce-Back / Tilt-Index:** Eigener Scoring-Average (`Rest > 170`) unmittelbar nach einem *eigenen* Ausreisser (`< 45`) minus eigener Scoring-Average nach `>= 45` (`positiv = Konter`, `negativ = Tilt`).
+            r"""
+            **Mathematische Formeln (Scoring-Phase `Rest > 170`):**
+            $$\Delta_{\text{Antwort}} = \overline{\text{Score}}_{\text{nach Opp} \ge \tau} - \overline{\text{Score}}_{\text{Normal}}, \qquad \Delta_{\text{Tilt}} = \overline{\text{Score}}_{\text{nach Eig} < 45} - \overline{\text{Score}}_{\text{nach Eig} \ge 45}$$
+            $$\Delta_{\text{Fehler-Dbl}} = \text{FuncDbl\%}_{\text{nach Opp-Miss oder Opp} < \tau_w} - \text{FuncDbl\%}_{\text{Normal}}$$
             """,
         )
         c_m1, c_m2, c_m3 = st.columns([1.4, 1.3, 1.3])

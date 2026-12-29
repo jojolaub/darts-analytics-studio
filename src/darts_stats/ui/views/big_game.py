@@ -81,21 +81,21 @@ def render_big_game(ctx: DashboardContext) -> None:
             f"100 % Echte PDC-TV-Daten • Point-in-Time Weltrangliste (ASOF JOIN) • {era_lbl}",
             "Big-Game Performance Score (BGPS 0–100): Preisgeld- & Gegner-gewichtete Weltklasse",
             "Jedes Match wird mit der exakt damaligen Weltranglisten-Position beider Spieler am Spieltag und dem Turnier-Preisgeld gewichtet.",
-            """
+            r"""
             **Methodik (Point-in-Time ohne End-of-Season-Leakage):**
             Fuer jedes der **8.841 echten TV-Matches (2015–2026)** wird per `ASOF LEFT JOIN` auf alle **384 historischen Monats-Weltranglisten**
-            die exakt damalige Position beider Spieler ermittelt (`month_end <= match_date`).
+            die exakt damalige Position beider Spieler am Spieltag ermittelt ($t_{\text{rank}} \le t_{\text{match}}$).
 
-            **Stakes-Gewicht pro Spiel:**
-            `W = w_preisgeld(Turnier) * w_gegner(opp_pit_rank)`
-            - `w_preisgeld`: WM `2.50`, Matchplay `1.65`, Premier League `1.60`, Grand Slam `1.50`, World Grand Prix `1.40`, UK Open `1.35`, European Championship `1.30`, PC Finals `1.25`, sonstige TV `0.75`.
-            - `w_gegner`: `max(0.50, 2.05 - 0.32 * ln(opp_pit_rank))` (Gegner `#1` = `2.05x`, `#16` = `1.16x`, `#64` = `0.72x`, ungesetzt = `0.55x`).
+            **Stakes-Gewicht pro Spiel $i$:**
+            $$W_i = w_{\text{prize}}(\text{series}_i) \cdot \max\!\left(0{,}50,\; 2{,}05 - 0{,}32 \cdot \ln(\text{opp\_pit\_rank}_i)\right)$$
 
-            **4 Saeulen des Big-Game Performance Score (BGPS 0–100):**
-            1. **Gewichtete Siegquote (35 %):** `sum(Won * W) / sum(W)`, skaliert von `30 % -> 0` bis `76 % -> 100`.
-            2. **Stakes-Alpha / EB-WoE (30 %):** `sum((Won - WinProb) * W) / sum(W)` mit **Empirical-Bayes-Shrinkage** `N / (N + 12)`, skaliert von `-12 pp -> 0` bis `+12 pp -> 100`.
-            3. **Heavyweight-Quote (20 %):** `55 %` Siegquote vs. Point-in-Time Top 16 + `45 %` WoE vs. Point-in-Time Top 16.
-            4. **Anti-Banana-Skin (15 %):** `55 %` Siegquote vs. Unterklassige (`>= 15 Plaetze hinter Spieler & > Top 16`) + `45 %` niedrige gewichtete Favoriten-Upset-Quote (`Banana-Skin-Schock`).
+            **Gewichtete Siegquote & Empirical-Bayes Stakes-Alpha ($y_i \in \{0,1\}$, $\hat{p}_i = \text{Pre-Match WinProb}$):**
+            $$\text{Win}_{\text{gew}} = 100 \cdot \frac{\sum_{i=1}^{N} W_i \cdot y_i}{\sum_{i=1}^{N} W_i}, \qquad \alpha_{\text{EB}} = 100 \cdot \frac{N}{N + 12} \cdot \frac{\sum_{i=1}^{N} W_i \cdot (y_i - \hat{p}_i)}{\sum_{i=1}^{N} W_i}$$
+
+            **Vollstaendige BGPS-Gesamtformel (0–100):**
+            $$\text{BGPS} = 0{,}35 \cdot S_{\text{win}} + 0{,}30 \cdot S_{\alpha} + 0{,}20 \cdot S_{\text{heavy}} + 0{,}15 \cdot S_{\text{anti}}$$
+
+            *Hinweis zu Balkenfarbe vs. Score:* Die **Laenge** ist der 4-Saeulen-`BGPS`; die **Farbe (Archetyp)** kommt aus dem 2D-Quadranten (`WoE vs. PIT Top 16` & `Siegquote vs. Unterklassige`).
             """,
         )
 
@@ -211,16 +211,14 @@ def render_big_game(ctx: DashboardContext) -> None:
             f"Point-in-Time Upset-Analyse • {era_lbl}",
             "Giant-Slayer vs. Banana-Skin Matrix & Ally-Pally-Faktor (WM)",
             "Links: Wer schlaegt Top-16-Gegner (Y) und stolpert nie gegen Unterklassige (X)? Rechts: WM-Elevation oder Preisgeld-Elastizitaet.",
-            """
-            **Berechnung der 4 Quadranten (links):**
-            - **X-Achse (`Anti-Banana-Skin`):** Siegquote (%) in allen TV-Spielen, in denen der Gegner am Spieltag **mind. 15 Plaetze hinter dem Spieler UND ausserhalb der Top 16** lag.
-            - **Y-Achse (`Heavyweight-Alpha`):** `avg(Won - Pre-Match-WinProb)` in Prozentpunkten gegen **Point-in-Time Top-16-Gegner**.
-            - **Archetypen:** `Unstoppable Elite` (`X >= 75 % & Y >= 0`), `Giant-Slayer` (`X < 75 % & Y >= 0`), `Flat-Track Bully` (`X >= 72 % & Y < 0`), `Upset-Anfaellig` (sonst).
-
-            **Berechnung der rechten 3 Modi:**
-            - **WM-Faktor (`WM WoE`):** `avg(Won - WinProb)` bei der World Championship; **Ally-Pally-Boost (Farbe)** = `WM WoE minus Rest-TV WoE`.
-            - **Stakes-Gradient (Preisgeld-Elastizitaet):** `WoE in Mega-Majors (w_preisgeld >= 1.50)` minus `WoE in kleineren TV-Events (w_preisgeld < 1.50)`.
-            - **Banana-Skin-Schock (%):** `sum(WinProb bei Niederlage als >=65%-Favorit) / sum(WinProb aller >=65%-Favoriten-Spiele)` — gewichtet bittere Aussenseiter-Niederlagen staerker.
+            r"""
+            **Mathematische Definitionen:**
+            - **Anti-Banana-Skin (X):** $\text{Win}_{\text{lower}} = \frac{100}{|L|} \sum_{i \in L} y_i$ ueber alle Spiele $L$ mit $\text{opp\_pit\_rank}_i \ge \text{pit\_rank}_i + 15$ und $\text{opp\_pit\_rank}_i > 16$.
+            - **Heavyweight-Alpha (Y):** $\text{WoE}_{\text{Top16}} = \frac{100}{|T|} \sum_{i \in T} (y_i - \hat{p}_i)$ ueber alle Spiele $T$ gegen Point-in-Time Top 16.
+            - **Ally-Pally-Boost & Stakes-Gradient:**
+            $$\Delta_{\text{WM}} = \text{WoE}_{\text{WM}} - \text{WoE}_{\text{Rest-TV}}, \qquad \Delta_{\text{Stakes}} = \text{WoE}_{w_{\text{prize}} \ge 1{,}50} - \text{WoE}_{w_{\text{prize}} < 1{,}50}$$
+            - **Banana-Skin-Schock (Favorit $\hat{p}_i \ge 0{,}65$):**
+            $$\text{Shock} = 100 \cdot \frac{\sum_{i \in F} \hat{p}_i \cdot (1 - y_i)}{\sum_{i \in F} \hat{p}_i}$$
             """,
         )
 
@@ -322,10 +320,11 @@ def render_big_game(ctx: DashboardContext) -> None:
             f"Point-in-Time Beweis-Log • {era_lbl}",
             "Direktvergleich & Historische Point-in-Time Scalps / Banana-Skin-Upsets",
             "Vergleiche zwei Spieler direkt (z. B. Gary Anderson vs. Gerwyn Price) und pruefe jedes einzelne Match mit damaliger Weltrangliste.",
-            """
-            - **Scalp-Value:** `(100 - Pre-Match-WinProb %) x Preisgeld-Gewicht` — belohnt Siege als Aussenseiter auf der groessten Buehne.
-            - **Shock-Value:** `Pre-Match-WinProb % x Preisgeld-Gewicht` — identifiziert die bittersten Favoriten-Niederlagen gegen unterklassige Gegner.
-            - **Eigener PIT-Rang & Gegner PIT-Rang:** Exakte Order-of-Merit-Positionen **am Tag des Spiels**!
+            r"""
+            **Point-in-Time Extremwert-Formeln ($w_{\text{prize}}$ = Turnier-Preisgeldgewicht):**
+            $$\text{Scalp-Value}_i = (100 - 100 \cdot \hat{p}_i) \cdot w_{\text{prize}}(\text{series}_i) \quad (\text{bei } y_i = 1)$$
+            $$\text{Shock-Value}_i = (100 \cdot \hat{p}_i) \cdot w_{\text{prize}}(\text{series}_i) \quad (\text{bei } y_i = 0)$$
+            - **Eig. # & Geg. #:** Exakte Order-of-Merit-Positionen am Tag des Spiels ($t_{\text{rank}} \le t_{\text{match}}$).
             """,
         )
 

@@ -88,18 +88,12 @@ def render_match_ranking(ctx: DashboardContext) -> None:
             f"MEQS 0–100 • {chosen_model_label} • {len(df_mrank)} Spiele",
             "Match-Explorer: Spiele anklicken & sofort analysieren",
             "Links Letzte Spiele oder Bestenliste waehlen — rechts erscheinen sofort alle Detail-KPIs, Radar und Spannungskurve.",
-            """
-            **5 Saeulen des Match Entertainment & Quality Score (MEQS 0–100):**
-            1. **Spannung & Match-Verlauf (35 %):** Ergebnis-Enge, Matchdarts auf beiden Seiten, Comebacks, Match-Laenge & GEI-Win-Prob-Swings.
-            2. **Leg-Intensitaet (20 %):**
-               - `36 %` **Dual-Double-Legs (%)** (beide Spieler hatten Darts auf Doppel im selben Leg)
-               - `22 %` **Kopf-an-Kopf-Aufnahmen (%)** (`<= 60` Punkte Abstand im Endbereich `<= 300`)
-               - `14 %` **3.-Dart-Checkouts (%)** (Checkouts mit dem letzten Dart in der Hand)
-               - `16 %` **Clutch 3.-Dart-Checkouts (Gegner auf Finish):** Checkouts mit dem **3. Dart**, waehrend der Gegner bereits auf einem finishbaren Restscore (`<= 170`, kein Bogey) wartet!
-               - `12 %` **Re-Breaks (%)**
-            3. **Spielniveau & Crescendo (20 %):** Parity-adjustierter Average (`0.6*min + 0.4*max`), 180er-Dichte, `<=12`-Darter & Endphasen-Steigerung.
-            4. **Highlights & Clutch (10 %):** 9-Darter, `100+` Clutch-Checkouts, `140+`-Finishes & Back-to-Back-180er.
-            5. **Buehnen-Prestige (15 %, im Match-Filter einstellbar):** Turnier-Tier + Runde.
+            r"""
+            **Vollstaendige MEQS-Formel (0–100, Prestige-Gewicht $w_p \in [0; 0{,}30]$):**
+            $$\text{MEQS} = \frac{1 - w_p}{0{,}85}\!\left(0{,}35\,S_{\text{Spann}} + 0{,}20\,S_{\text{Leg}} + 0{,}20\,S_{\text{Qual}} + 0{,}10\,S_{\text{High}}\right) + w_p\,S_{\text{Prest}}$$
+            - **Saeule 2 ($S_{\text{Leg}}$):** $0{,}36\,\text{DualDbl} + 0{,}22\,\text{Neck} + 0{,}14\,\text{3rdDart} + 0{,}16\,\text{Clutch3rd} + 0{,}12\,\text{ReBreak}$
+            - **Parity-Avg ($S_{\text{Qual}}$):** $\text{Avg}_{\text{parity}} = 0{,}60\min(\text{Avg}_1,\text{Avg}_2) + 0{,}40\max(\text{Avg}_1,\text{Avg}_2)$
+            - **GEI-Swing ($S_{\text{Spann}}$):** $\text{GEI}_{\text{norm}} = \frac{\sum_l |\Delta P_l(\text{Win})|}{\sqrt{\max(1,\; L/10)}}$
             """,
         )
 
@@ -263,13 +257,12 @@ def render_match_ranking(ctx: DashboardContext) -> None:
             f"MEQS 0–100 • {chosen_model_label}",
             "Top-20 Match-Bestenliste & Match-Archetypen-Matrix",
             "Links die 20 hoechstbewerteten Spiele, rechts Niveau & Crescendo (X) gegen Spannung & Drama (Y).",
-            """
-            **Berechnung der 4 Score-Modelle & der Quadranten-Matrix:**
-            - **5-Saeulen Hybrid (Default):** `35 % Spannung + 20 % Leg-Intensitaet + 20 % Spielniveau & Crescendo + 10 % Highlights + 15 % Prestige` (Prestige im `Match-Filter` von `0–30 %` einstellbar).
-            - **Pure On-Board (0 % Prestige):** Gewichtet ausschliesslich die 4 spielerischen Saeulen am Board (Turnier & Runde zaehlen 0 %).
-            - **Drama / Krimi-GEI:** Fokussiert stark auf Matchdarts, GEI-Win-Prob-Swings, Dual-Double-Legs & Deciding Legs.
-            - **Multiplikativer Gatekeeper:** `sqrt(Spielniveau * Spannung)` — bestraft einseitige Blowouts und schwaechere Krimis staerker.
-            - **Quadranten-Achsen (rechts):** `X = Spielniveau & Crescendo`, `Y = 0.65 * Spannung + 0.35 * Leg-Intensitaet`. Rechts oben (`> 55 / > 55`) liegen echte **All-Time Classics**.
+            r"""
+            **Die 4 Score-Architekturen im Vergleich:**
+            - **Hybrid:** $\frac{1-w_p}{0{,}85}(0{,}35 S_{\text{Spann}} + 0{,}20 S_{\text{Leg}} + 0{,}20 S_{\text{Qual}} + 0{,}10 S_{\text{High}}) + w_p S_{\text{Prest}}$
+            - **Pure On-Board ($w_p=0$):** $\frac{1}{0{,}85}(0{,}35 S_{\text{Spann}} + 0{,}20 S_{\text{Leg}} + 0{,}20 S_{\text{Qual}} + 0{,}10 S_{\text{High}})$
+            - **Drama / Krimi-GEI:** $0{,}60\,S_{\text{Spann}} + 0{,}25\,S_{\text{Leg}} + 0{,}15\,S_{\text{High}}$
+            - **Multiplikativ:** $0{,}88\sqrt{S_{\text{Qual}} \cdot (0{,}65 S_{\text{Spann}} + 0{,}35 S_{\text{Leg}})} + 0{,}12\,S_{\text{High}}$
             """,
         )
         if len(df_mrank) == 0:
