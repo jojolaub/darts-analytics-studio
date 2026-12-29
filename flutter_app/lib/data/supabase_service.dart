@@ -1,8 +1,8 @@
 /// Supabase persistence & Realtime client with graceful offline/local fallback.
 ///
 /// Configure at build/run time via:
-///   --dart-define=SUPABASE_URL=https://<project>.supabase.co
-///   --dart-define=SUPABASE_ANON_KEY=<anon-key>
+/// - `--dart-define=SUPABASE_URL=https://<project>.supabase.co`
+/// - `--dart-define=SUPABASE_ANON_KEY=<publishable-key>`
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -55,7 +55,7 @@ class SupabaseDartsService {
     try {
       await Supabase.initialize(
         url: supabaseUrl,
-        anonKey: supabaseAnonKey,
+        publishableKey: supabaseAnonKey,
       );
       final client = Supabase.instance.client;
       if (client.auth.currentSession == null) {
