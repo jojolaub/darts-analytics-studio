@@ -214,7 +214,7 @@ class SupabaseDartsService {
           .select()
           .order('three_dart_avg', ascending: false)
           .limit(30);
-      return List<Map<String, dynamic>>.from(rows as List);
+      return List<Map<String, dynamic>>.from(rows);
     } catch (e) {
       _lastError = e.toString();
       return const [];
@@ -230,7 +230,7 @@ class SupabaseDartsService {
           .from('v_live_match_ranking')
           .select()
           .limit(50);
-      return List<Map<String, dynamic>>.from(rows as List);
+      return List<Map<String, dynamic>>.from(rows);
     } catch (e) {
       _lastError = e.toString();
       return const [];

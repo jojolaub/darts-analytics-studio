@@ -320,7 +320,7 @@ class _LiveRankingScreenState extends State<LiveRankingScreen> {
                       controller: scrollController,
                       padding: const EdgeInsets.all(14),
                       itemCount: visits.length,
-                      separatorBuilder: (_, __) => const Divider(
+                      separatorBuilder: (context, index) => const Divider(
                         height: 12,
                         color: CockpitColors.borderSubtle,
                       ),
