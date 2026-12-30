@@ -81,8 +81,9 @@ Future<void> showFormulaSheet(
                   controller: scrollController,
                   padding: const EdgeInsets.all(16),
                   itemCount: entries.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) {
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 12),
+                  itemBuilder: (context, i) {
                     final e = entries[i];
                     return Container(
                       padding: const EdgeInsets.all(14),
