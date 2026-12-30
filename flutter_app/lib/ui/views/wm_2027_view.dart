@@ -1,6 +1,6 @@
 /// Workspace 2: WM 2027 Live & Session Ranking with clickable Sessions
 /// (showing all matches in that session), clickable Match Details (5 pillars),
-/// and round click-filters.
+/// and full click-filters (Spieler, Runde, Session, Upsets) + quick search.
 library;
 
 import 'package:flutter/material.dart';
@@ -20,6 +20,216 @@ class Wm2027View extends StatefulWidget {
 
 class _Wm2027ViewState extends State<Wm2027View> {
   String? _selectedRound;
+  String? _selectedPlayer;
+  String? _selectedSessionId;
+  bool _onlyUpsets = false;
+  bool _showAllSessions = false;
+  String _search = '';
+
+  int get _activeMatchFilterCount {
+    int c = 0;
+    if (_selectedRound != null) c++;
+    if (_selectedPlayer != null) c++;
+    if (_selectedSessionId != null) c++;
+    if (_onlyUpsets) c++;
+    return c;
+  }
+
+  Future<void> _openWmFilterSheet(
+    List<Map<String, dynamic>> allMatches,
+    List<Map<String, dynamic>> sessions,
+  ) async {
+    final rounds = allMatches
+        .map((m) => StudioBundle.asStr(m['round'], ''))
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final players = <String>{
+      for (final m in allMatches) ...[
+        StudioBundle.asStr(m['player1'], ''),
+        StudioBundle.asStr(m['player2'], ''),
+      ],
+    }.where((s) => s.isNotEmpty).toList()
+      ..sort();
+
+    String? draftRound = _selectedRound;
+    String? draftPlayer = _selectedPlayer;
+    String? draftSession = _selectedSessionId;
+    bool draftUpsets = _onlyUpsets;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: CockpitColors.bgDeep,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.filter_list_rounded,
+                            color: CockpitColors.accentSky,
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'WM 2027 Spiele filtern (Per Klick)',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setModalState(() {
+                                draftRound = null;
+                                draftPlayer = null;
+                                draftSession = null;
+                                draftUpsets = false;
+                              });
+                            },
+                            child: const Text('Alle löschen'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+
+                      const Text(
+                        'WM-Runde',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Alle Runden'),
+                            selected: draftRound == null,
+                            onSelected: (_) =>
+                                setModalState(() => draftRound = null),
+                          ),
+                          for (final r in rounds)
+                            ChoiceChip(
+                              label: Text(r),
+                              selected: draftRound == r,
+                              onSelected: (_) =>
+                                  setModalState(() => draftRound = r),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+
+                      DropdownButtonFormField<String?>(
+                        value: players.contains(draftPlayer)
+                            ? draftPlayer
+                            : null,
+                        decoration: const InputDecoration(
+                          labelText: 'Spieler auswählen',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Alle WM-Spieler'),
+                          ),
+                          for (final p in players)
+                            DropdownMenuItem<String?>(
+                              value: p,
+                              child: Text(p, overflow: TextOverflow.ellipsis),
+                            ),
+                        ],
+                        onChanged: (v) =>
+                            setModalState(() => draftPlayer = v),
+                      ),
+                      const SizedBox(height: 12),
+
+                      DropdownButtonFormField<String?>(
+                        value: sessions.any(
+                          (s) =>
+                              StudioBundle.asStr(s['session_id']) ==
+                              draftSession,
+                        )
+                            ? draftSession
+                            : null,
+                        decoration: const InputDecoration(
+                          labelText: 'Session auswählen',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Alle Sessions'),
+                          ),
+                          for (final s in sessions)
+                            DropdownMenuItem<String?>(
+                              value: StudioBundle.asStr(s['session_id']),
+                              child: Text(
+                                StudioBundle.asStr(s['session_name']),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) =>
+                            setModalState(() => draftSession = v),
+                      ),
+                      const SizedBox(height: 8),
+
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Nur Upsets (Überraschungssiege)',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                        value: draftUpsets,
+                        onChanged: (v) => setModalState(() => draftUpsets = v),
+                      ),
+                      const SizedBox(height: 10),
+
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              _selectedRound = draftRound;
+                              _selectedPlayer = draftPlayer;
+                              _selectedSessionId = draftSession;
+                              _onlyUpsets = draftUpsets;
+                            });
+                            Navigator.of(context).pop();
+                          },
+                          icon: const Icon(Icons.check_rounded),
+                          label: const Text('Filter anwenden'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
   void _showWmMatchDetail(Map<String, dynamic> m) {
     showModalBottomSheet<void>(
@@ -237,7 +447,7 @@ class _Wm2027ViewState extends State<Wm2027View> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${sessionMatches.length} Spiele • ${session['total_legs']} Legs • ${session['decider_sets']} Decider-Sets • Upsets: ${session['upsets'] ?? 0}',
+                  '${sessionMatches.length} Spiele • ${session['total_legs']} Legs • ${session['decider_sets']} Decider-Sets',
                   style: const TextStyle(
                     fontSize: 12,
                     color: CockpitColors.textSecondary,
@@ -304,34 +514,118 @@ class _Wm2027ViewState extends State<Wm2027View> {
         .toList()
       ..sort();
 
-    final matches = _selectedRound == null
-        ? allMatches
-        : allMatches
-            .where((m) => StudioBundle.asStr(m['round']) == _selectedRound)
-            .toList();
+    final matches = allMatches.where((m) {
+      if (_selectedRound != null &&
+          StudioBundle.asStr(m['round']) != _selectedRound) {
+        return false;
+      }
+      if (_selectedPlayer != null &&
+          StudioBundle.asStr(m['player1']) != _selectedPlayer &&
+          StudioBundle.asStr(m['player2']) != _selectedPlayer) {
+        return false;
+      }
+      if (_selectedSessionId != null &&
+          StudioBundle.asStr(m['session_id']) != _selectedSessionId) {
+        return false;
+      }
+      if (_onlyUpsets && m['upset'] != true) {
+        return false;
+      }
+      if (_search.trim().isNotEmpty) {
+        final q = _search.trim().toLowerCase();
+        final p1 = StudioBundle.asStr(m['player1']).toLowerCase();
+        final p2 = StudioBundle.asStr(m['player2']).toLowerCase();
+        final sn = StudioBundle.asStr(m['session_name']).toLowerCase();
+        if (!p1.contains(q) && !p2.contains(q) && !sn.contains(q)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+
+    final visibleSessions =
+        _showAllSessions ? sessions : sessions.take(6).toList();
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         SectionHeader(
-          kicker: 'Ally Pally • WM Live Engine',
+          kicker: 'Ally Pally • WM Live Engine (${allMatches.length} Spiele)',
           title: 'WM 2027 – Session- & Match-Ranking',
           subtitle:
-              'Tippe auf eine Session für alle zugehörigen Spiele oder auf ein Match für Satzverlauf & 5-Säulen-Details.',
+              'Alle ${allMatches.length} WM-Spiele & ${sessions.length} Sessions durchsuchbar per Klick-Filter oder Suche.',
           onShowFormulas: () => showFormulaSheet(
             context,
             title: 'WM 2027 Ranking',
             entries: StudioFormulas.wm2027,
           ),
         ),
+        const SizedBox(height: 12),
+
+        // Quick Search + Click-Filter Button for ALL WM Matches
+        TextField(
+          decoration: const InputDecoration(
+            hintText: 'WM-Spiel suchen (z. B. Schindler, Littler, Ratajski...)',
+            prefixIcon: Icon(Icons.search_rounded),
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
+          onChanged: (v) => setState(() => _search = v),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: () => _openWmFilterSheet(allMatches, sessions),
+              icon: const Icon(Icons.filter_list_rounded, size: 17),
+              label: Text(
+                _activeMatchFilterCount == 0
+                    ? 'Spieler / Runde / Session filtern'
+                    : 'WM-Filter aktiv ($_activeMatchFilterCount)',
+              ),
+            ),
+            if (_selectedPlayer != null)
+              InputChip(
+                label: Text(_selectedPlayer!),
+                onDeleted: () => setState(() => _selectedPlayer = null),
+              ),
+            if (_selectedRound != null)
+              InputChip(
+                label: Text(_selectedRound!),
+                onDeleted: () => setState(() => _selectedRound = null),
+              ),
+            if (_onlyUpsets)
+              InputChip(
+                label: const Text('Nur Upsets'),
+                onDeleted: () => setState(() => _onlyUpsets = false),
+              ),
+          ],
+        ),
         const SizedBox(height: 14),
 
-        const Text(
-          'Top WM-Sessions (antippen für Spiele)',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        // Sessions Header + Show All Toggle
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'WM-Sessions (${sessions.length} – antippen für Spiele)',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            if (sessions.length > 6)
+              TextButton(
+                onPressed: () =>
+                    setState(() => _showAllSessions = !_showAllSessions),
+                child: Text(
+                  _showAllSessions ? 'Weniger' : 'Alle ${sessions.length}',
+                ),
+              ),
+          ],
         ),
-        const SizedBox(height: 8),
-        for (final s in sessions.take(12))
+        const SizedBox(height: 6),
+        for (final s in visibleSessions)
           Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
@@ -375,9 +669,9 @@ class _Wm2027ViewState extends State<Wm2027View> {
           ),
         const SizedBox(height: 16),
 
-        const Text(
-          'WM-Matches (antippen für Details)',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        Text(
+          'Alle WM-Matches (${matches.length} von ${allMatches.length})',
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -398,6 +692,17 @@ class _Wm2027ViewState extends State<Wm2027View> {
           ],
         ),
         const SizedBox(height: 10),
+
+        if (matches.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(18),
+              child: Text(
+                'Keine WM-Spiele für diese Auswahl gefunden.',
+                style: TextStyle(color: CockpitColors.textSecondary),
+              ),
+            ),
+          ),
 
         for (final m in matches)
           Card(
@@ -435,7 +740,7 @@ class _Wm2027ViewState extends State<Wm2027View> {
                 ],
               ),
               subtitle: Text(
-                '${m['round']} • ${m['date']} • ${m['total_legs']} Legs • Parity-Avg ${StudioBundle.asDouble(m['parity_avg']).toStringAsFixed(1)}',
+                '${m['round']} • ${m['date']} • ${m['total_legs']} Legs • Sätze: ${m['set_scores_str'] ?? '—'}',
                 style: const TextStyle(
                   fontSize: 11,
                   color: CockpitColors.textSecondary,
