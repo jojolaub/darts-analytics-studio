@@ -1,7 +1,7 @@
 name: darts_cockpit
-description: Playable Darts 501/301 Mobile & Web App with Supabase backend and Markov Win-Probability analytics.
+description: Darts Analytics Studio for Mobile (Android/iOS) and Web backed by Supabase PostgreSQL.
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -11,7 +11,7 @@ dependencies:
     sdk: flutter
   supabase_flutter: ^2.8.0
   google_fonts: ^6.2.1
-  uuid: ^4.5.1
+  fl_chart: ^0.70.2
 
 dev_dependencies:
   flutter_test:

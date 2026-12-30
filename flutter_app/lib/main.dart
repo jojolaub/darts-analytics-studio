@@ -1,25 +1,26 @@
 import 'package:flutter/material.dart';
 
-import 'data/supabase_service.dart';
-import 'ui/screens/setup_screen.dart';
+import 'data/studio_repository.dart';
+import 'ui/studio_shell.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SupabaseDartsService.instance.initialize();
-  runApp(const DartsCockpitApp());
+  await StudioRepository.instance.initialize();
+  runApp(const DartsAnalyticsStudioApp());
 }
 
-class DartsCockpitApp extends StatelessWidget {
-  const DartsCockpitApp({super.key});
+class DartsAnalyticsStudioApp extends StatelessWidget {
+  const DartsAnalyticsStudioApp({super.key, this.initialBundle});
+  final StudioBundle? initialBundle;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Darts Cockpit',
+      title: 'Darts Analytics Studio',
       debugShowCheckedModeBanner: false,
       theme: buildCockpitTheme(),
-      home: const SetupScreen(),
+      home: StudioShell(initialBundle: initialBundle),
     );
   }
 }
