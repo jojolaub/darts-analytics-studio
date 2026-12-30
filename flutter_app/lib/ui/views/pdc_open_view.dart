@@ -5,18 +5,31 @@ library;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../../data/studio_filters.dart';
 import '../../data/studio_repository.dart';
 import '../theme.dart';
 import '../widgets/cockpit_widgets.dart';
+import '../widgets/formula_sheet.dart';
 
 class PdcOpenView extends StatelessWidget {
-  const PdcOpenView({super.key, required this.bundle});
+  const PdcOpenView({
+    super.key,
+    required this.bundle,
+    required this.filters,
+  });
+
   final StudioBundle bundle;
+  final StudioFilters filters;
 
   @override
   Widget build(BuildContext context) {
     final curve = bundle.listOf('open_checkout_curve');
-    final oom = bundle.listOf('open_order_of_merit');
+    final oomAll = bundle.listOf('open_order_of_merit');
+    final oom = filters.maxDisplayRank == null
+        ? oomAll
+        : oomAll
+            .where((p) => StudioBundle.asInt(p['rank'], 999) <= filters.maxDisplayRank!)
+            .toList();
 
     final spots = curve
         .map(
@@ -30,11 +43,16 @@ class PdcOpenView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const SectionHeader(
+        SectionHeader(
           kicker: 'PDC Open Data • Empirische Wahrscheinlichkeiten',
           title: 'Empirische Checkout-Kurve (2–170) & Order of Merit',
           subtitle:
               'Echte PDC-Abschlusswahrscheinlichkeit je Restscore (inkl. Zacken bei D16/D20/D8 und Nullstellen an den 7 Bogey-Zahlen).',
+          onShowFormulas: () => showFormulaSheet(
+            context,
+            title: 'PDC Open Data',
+            entries: StudioFormulas.pdcOpen,
+          ),
         ),
         const SizedBox(height: 14),
 

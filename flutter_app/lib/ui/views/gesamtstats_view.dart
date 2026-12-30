@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../../data/studio_repository.dart';
 import '../theme.dart';
 import '../widgets/cockpit_widgets.dart';
+import '../widgets/formula_sheet.dart';
 
 class GesamtstatsView extends StatelessWidget {
   const GesamtstatsView({super.key, required this.bundle});
@@ -26,11 +27,16 @@ class GesamtstatsView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const SectionHeader(
+        SectionHeader(
           kicker: '100 % Echte PDC-Tourdaten',
           title: 'Gesamtstats: Doppelfelder, Leg-Längen & High-Checkouts',
           subtitle:
               'Tourweite Auswertung über 7,6 Mio.+ Aufnahmen – Doppelfelder, TV-Leg-Längenverteilung und 100+-Finishes.',
+          onShowFormulas: () => showFormulaSheet(
+            context,
+            title: 'Gesamtstats',
+            entries: StudioFormulas.gesamtstats,
+          ),
         ),
         const SizedBox(height: 12),
 

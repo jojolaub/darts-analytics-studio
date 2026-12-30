@@ -1,16 +1,25 @@
 /// Workspace 6: Spieler-DNA (Champion DNA 5-Pillar profile & Match Rating v1
-/// 4-Pillar breakdown with interactive player selector).
+/// 4-Pillar breakdown with interactive player selector, global opponent-rank
+/// slices, and mathematical methodology modal).
 library;
 
 import 'package:flutter/material.dart';
 
+import '../../data/studio_filters.dart';
 import '../../data/studio_repository.dart';
 import '../theme.dart';
 import '../widgets/cockpit_widgets.dart';
+import '../widgets/formula_sheet.dart';
 
 class SpielerDnaView extends StatefulWidget {
-  const SpielerDnaView({super.key, required this.bundle});
+  const SpielerDnaView({
+    super.key,
+    required this.bundle,
+    required this.filters,
+  });
+
   final StudioBundle bundle;
+  final StudioFilters filters;
 
   @override
   State<SpielerDnaView> createState() => _SpielerDnaViewState();
@@ -21,7 +30,10 @@ class _SpielerDnaViewState extends State<SpielerDnaView> {
 
   @override
   Widget build(BuildContext context) {
-    final ratings = widget.bundle.listOf('match_rating_v1');
+    final ratings = widget.filters.filterPlayers(
+      widget.filters.resolveOppSlice(widget.bundle, 'match_rating_v1'),
+      avgKey: 'overall_avg',
+    );
     final dnaList = widget.bundle.listOf('champion_dna');
 
     final names = ratings
@@ -39,19 +51,37 @@ class _SpielerDnaViewState extends State<SpielerDnaView> {
         .where((r) => StudioBundle.asStr(r['name']) == selected)
         .toList();
     final dnaRow = dnaMatches.isNotEmpty ? dnaMatches.first : null;
+    final oppTag = widget.filters.maxOppRank != null
+        ? ' • Gegner Top ${widget.filters.maxOppRank}'
+        : '';
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const SectionHeader(
-          kicker: 'Spieler-Profil • 4-Säulen Match Rating & Champion DNA',
+        SectionHeader(
+          kicker: 'Spieler-Profil • 4-Säulen Match Rating & Champion DNA$oppTag',
           title: 'Spieler-DNA & Stärkenprofil',
           subtitle:
               'Wähle einen Spieler für das vollständige 4-Säulen-Rating (Scoring, Finishing, Clutch, Konstanz) und die 5-Säulen Champion DNA.',
+          onShowFormulas: () => showFormulaSheet(
+            context,
+            title: 'Spieler-DNA & Match Rating',
+            entries: StudioFormulas.spielerDna,
+          ),
         ),
         const SizedBox(height: 12),
 
-        if (names.isNotEmpty)
+        if (names.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(20),
+              child: Text(
+                'Keine Spieler für die aktuellen Filter gefunden.',
+                style: TextStyle(color: CockpitColors.textSecondary),
+              ),
+            ),
+          )
+        else
           DropdownButtonFormField<String>(
             value: selected,
             decoration: const InputDecoration(
@@ -76,11 +106,13 @@ class _SpielerDnaViewState extends State<SpielerDnaView> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        '${ratingRow['player_name']} (#${ratingRow['world_rank']})',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: Text(
+                          '${ratingRow['player_name']} (#${ratingRow['world_rank']})',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       Chip(
@@ -113,6 +145,9 @@ class _SpielerDnaViewState extends State<SpielerDnaView> {
                       ),
                       Text(
                         'Clutch D%: ${StudioBundle.asDouble(ratingRow['clutch_func_dbl_pct']).toStringAsFixed(1)}%',
+                      ),
+                      Text(
+                        'Matches: ${ratingRow['matches_played'] ?? '—'}',
                       ),
                     ],
                   ),
@@ -154,11 +189,13 @@ class _SpielerDnaViewState extends State<SpielerDnaView> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Champion DNA • ${dnaRow['player_archetype']}',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: Text(
+                          'Champion DNA • ${dnaRow['player_archetype']}',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       Text(

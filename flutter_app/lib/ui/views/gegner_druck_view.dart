@@ -1,33 +1,69 @@
 /// Workspace 7: Gegner & Druck (Opponent Over-/Underperformance, Functional vs.
-/// Classical Double%, Pressure Checkout Swing, and Punish Score 0–100).
+/// Classical Double%, Pressure Checkout Swing, and Punish Score 0–100) with
+/// exact precomputed opponent-rank slices (Top 8 / Top 16 / Top 32) and math sheet.
 library;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../../data/studio_filters.dart';
 import '../../data/studio_repository.dart';
 import '../theme.dart';
 import '../widgets/cockpit_widgets.dart';
+import '../widgets/formula_sheet.dart';
 
 class GegnerDruckView extends StatefulWidget {
-  const GegnerDruckView({super.key, required this.bundle});
+  const GegnerDruckView({
+    super.key,
+    required this.bundle,
+    required this.filters,
+    this.initialTab = 0,
+  });
+
   final StudioBundle bundle;
+  final StudioFilters filters;
+  final int initialTab;
 
   @override
   State<GegnerDruckView> createState() => _GegnerDruckViewState();
 }
 
 class _GegnerDruckViewState extends State<GegnerDruckView> {
-  int _tab = 0;
+  late int _tab;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = widget.initialTab;
+  }
+
+  @override
+  void didUpdateWidget(covariant GegnerDruckView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTab != oldWidget.initialTab) {
+      _tab = widget.initialTab;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final oppTag = widget.filters.maxOppRank != null
+        ? ' • Gegner Top ${widget.filters.maxOppRank}'
+        : '';
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const SectionHeader(
-          kicker: 'Psychologie & Kontext-Metriken (Stufe 1 & 2)',
+        SectionHeader(
+          kicker: 'Psychologie & Kontext-Metriken (Stufe 1 & 2)$oppTag',
           title: 'Gegner-Effekt, Functional Double, Druck & Punish',
+          subtitle:
+              'Nutze den Filter-Button oben rechts, um gezielt gegen Top-8-, Top-16- oder Top-32-Gegner auszuwerten.',
+          onShowFormulas: () => showFormulaSheet(
+            context,
+            title: 'Gegner & Druck',
+            entries: StudioFormulas.gegnerDruck,
+          ),
         ),
         const SizedBox(height: 10),
         Wrap(
@@ -66,7 +102,9 @@ class _GegnerDruckViewState extends State<GegnerDruckView> {
   }
 
   Widget _buildOpponentEffect() {
-    final rows = widget.bundle.listOf('opponent_effect');
+    final rows = widget.filters.filterPlayers(
+      widget.filters.resolveOppSlice(widget.bundle, 'opponent_effect'),
+    );
     final top10 = rows.take(10).toList();
     return Column(
       children: [
@@ -78,8 +116,8 @@ class _GegnerDruckViewState extends State<GegnerDruckView> {
             height: 210,
             child: BarChart(
               BarChartData(
-                minY: -5,
-                maxY: 5,
+                minY: -6,
+                maxY: 6,
                 gridData: const FlGridData(show: true, drawVerticalLine: false),
                 borderData: FlBorderData(show: false),
                 titlesData: FlTitlesData(
@@ -131,7 +169,8 @@ class _GegnerDruckViewState extends State<GegnerDruckView> {
                       x: i,
                       barRods: [
                         BarChartRodData(
-                          toY: StudioBundle.asDouble(top10[i]['avg_delta_pts']),
+                          toY: StudioBundle.asDouble(top10[i]['avg_delta_pts'])
+                              .clamp(-6.0, 6.0),
                           width: 14,
                           color: StudioBundle.asDouble(
                                     top10[i]['avg_delta_pts'],
@@ -153,7 +192,7 @@ class _GegnerDruckViewState extends State<GegnerDruckView> {
             child: ListTile(
               dense: true,
               title: Text(
-                StudioBundle.asStr(r['player_name']),
+                '${StudioBundle.asStr(r['player_name'])} (#${r['world_rank']})',
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(
@@ -179,7 +218,9 @@ class _GegnerDruckViewState extends State<GegnerDruckView> {
   }
 
   Widget _buildFunctionalDouble() {
-    final rows = widget.bundle.listOf('functional_double');
+    final rows = widget.filters.filterPlayers(
+      widget.filters.resolveOppSlice(widget.bundle, 'functional_double'),
+    );
     final top8 = rows.take(8).toList();
     return Column(
       children: [
@@ -270,7 +311,7 @@ class _GegnerDruckViewState extends State<GegnerDruckView> {
             child: ListTile(
               dense: true,
               title: Text(
-                StudioBundle.asStr(r['player_name']),
+                '${StudioBundle.asStr(r['player_name'])} (#${r['world_rank']})',
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(
@@ -294,7 +335,9 @@ class _GegnerDruckViewState extends State<GegnerDruckView> {
   }
 
   Widget _buildPressureCheckout() {
-    final rows = widget.bundle.listOf('pressure_checkout');
+    final rows = widget.filters.filterPlayers(
+      widget.filters.resolveOppSlice(widget.bundle, 'pressure_checkout'),
+    );
     return Column(
       children: [
         for (final r in rows)
@@ -303,7 +346,7 @@ class _GegnerDruckViewState extends State<GegnerDruckView> {
             child: ListTile(
               dense: true,
               title: Text(
-                StudioBundle.asStr(r['player_name']),
+                '${StudioBundle.asStr(r['player_name'])} (#${r['world_rank']})',
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(
@@ -329,7 +372,9 @@ class _GegnerDruckViewState extends State<GegnerDruckView> {
   }
 
   Widget _buildPunishScore() {
-    final rows = widget.bundle.listOf('punish_missed_double');
+    final rows = widget.filters.filterPlayers(
+      widget.filters.resolveOppSlice(widget.bundle, 'punish_missed_double'),
+    );
     return Column(
       children: [
         for (final r in rows)
@@ -338,7 +383,7 @@ class _GegnerDruckViewState extends State<GegnerDruckView> {
             child: ListTile(
               dense: true,
               title: Text(
-                StudioBundle.asStr(r['player_name']),
+                '${StudioBundle.asStr(r['player_name'])} (#${r['world_rank']})',
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(

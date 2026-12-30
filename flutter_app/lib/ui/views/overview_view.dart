@@ -1,31 +1,48 @@
-/// Workspace 1: Uebersicht (Command Center) with Hero KPIs, Top Match Rating v1
-/// bar chart, Top MEQS Matches, and quick workspace navigation.
+/// Workspace 1: Uebersicht (Command Center) with clickable Hero KPIs,
+/// Top Match Rating v1 bar chart, Top MEQS Matches, and mathematical formulas.
 library;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../../data/studio_filters.dart';
 import '../../data/studio_repository.dart';
 import '../theme.dart';
 import '../widgets/cockpit_widgets.dart';
+import '../widgets/formula_sheet.dart';
 
 class OverviewView extends StatelessWidget {
   const OverviewView({
     super.key,
     required this.bundle,
+    required this.filters,
     required this.onJumpToWorkspace,
   });
 
   final StudioBundle bundle;
-  final ValueChanged<int> onJumpToWorkspace;
+  final StudioFilters filters;
+  final void Function(int index, {int? subTab}) onJumpToWorkspace;
 
   @override
   Widget build(BuildContext context) {
     final tour = bundle.mapOf('global_tour_kpis');
-    final ratings = bundle.listOf('match_rating_v1');
-    final matches = bundle.listOf('match_ranking');
-    final bigGame = bundle.listOf('big_game_scores');
-    final punish = bundle.listOf('punish_missed_double');
+    final ratings = filters.filterPlayers(
+      filters.resolveOppSlice(bundle, 'match_rating_v1'),
+      avgKey: 'overall_avg',
+    );
+    final matches = filters.filterMatches(bundle.listOf('match_ranking'));
+    final bigGame = bundle
+        .listOf('big_game_scores')
+        .where((r) => !StudioBundle.asStr(r['name']).contains('/'))
+        .where(
+          (r) =>
+              filters.minMatches <= 0 ||
+              StudioBundle.asInt(r['tv_matches']) >= filters.minMatches,
+        )
+        .toList();
+    final punish = filters.filterPlayers(
+      filters.resolveOppSlice(bundle, 'punish_missed_double'),
+    );
 
     final topRating = ratings.isNotEmpty ? ratings.first : null;
     final topMatch = matches.isNotEmpty ? matches.first : null;
@@ -33,22 +50,31 @@ class OverviewView extends StatelessWidget {
     final punishEligible = punish
         .where((r) => StudioBundle.asInt(r['matches_played']) >= 10)
         .toList();
-    final topPunish = punishEligible.isNotEmpty ? punishEligible.first : null;
+    final topPunish = punishEligible.isNotEmpty
+        ? punishEligible.first
+        : (punish.isNotEmpty ? punish.first : null);
 
     final top8Ratings = ratings.take(8).toList();
+    final oppLabel =
+        filters.maxOppRank != null ? ' • Gegner Top ${filters.maxOppRank}' : '';
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const SectionHeader(
+        SectionHeader(
           kicker: 'Ebene 1 • Broadcast Telemetry Cockpit',
           title: 'Darts Analytics Studio – Übersicht',
           subtitle:
-              'Alle fortgeschrittenen PDC- & Stufe-2-Metriken live aus deiner Supabase-Datenbasis.',
+              'Tippe auf eine KPI-Karte, um direkt in den jeweiligen Analyse-Bereich zu springen.',
+          onShowFormulas: () => showFormulaSheet(
+            context,
+            title: 'Übersicht',
+            entries: StudioFormulas.overview,
+          ),
         ),
         const SizedBox(height: 14),
 
-        // Hero KPI Grid
+        // Clickable Hero KPI Grid
         LayoutBuilder(
           builder: (context, constraints) {
             final int cols = constraints.maxWidth >= 900
@@ -60,7 +86,7 @@ class OverviewView extends StatelessWidget {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 1.55,
+              childAspectRatio: 1.50,
               children: [
                 HeroKpiCard(
                   label: 'PDC Tour Avg',
@@ -68,6 +94,7 @@ class OverviewView extends StatelessWidget {
                       .toStringAsFixed(2),
                   subtitle:
                       '${StudioBundle.asInt(tour['matches_est'])} Matches • D% ${StudioBundle.asDouble(tour['dbl_pct']).toStringAsFixed(1)}%',
+                  onTap: () => onJumpToWorkspace(2),
                 ),
                 HeroKpiCard(
                   label: 'Top Match Rating v1',
@@ -79,6 +106,7 @@ class OverviewView extends StatelessWidget {
                       ? null
                       : StudioBundle.asStr(topRating['player_name']),
                   accentColor: CockpitColors.accentEmerald,
+                  onTap: () => onJumpToWorkspace(5),
                 ),
                 HeroKpiCard(
                   label: 'Top MEQS Match',
@@ -90,16 +118,17 @@ class OverviewView extends StatelessWidget {
                       ? null
                       : '${topMatch['player1_name']} vs ${topMatch['player2_name']}',
                   accentColor: CockpitColors.accentAmber,
+                  onTap: () => onJumpToWorkspace(4),
                 ),
                 HeroKpiCard(
-                  label: 'Big-Game #1 (BGPS)',
+                  label: 'Big-Game #1 (Solo)',
                   value: topBg == null
                       ? '—'
                       : StudioBundle.asDouble(topBg['big_game_score'])
                           .toStringAsFixed(1),
-                  subtitle: topBg == null
-                      ? null
-                      : StudioBundle.asStr(topBg['name']),
+                  subtitle:
+                      topBg == null ? null : StudioBundle.asStr(topBg['name']),
+                  onTap: () => onJumpToWorkspace(3),
                 ),
                 HeroKpiCard(
                   label: 'Top Punish-Score',
@@ -111,6 +140,7 @@ class OverviewView extends StatelessWidget {
                       ? null
                       : StudioBundle.asStr(topPunish['player_name']),
                   accentColor: CockpitColors.accentRose,
+                  onTap: () => onJumpToWorkspace(6, subTab: 3),
                 ),
               ],
             );
@@ -121,7 +151,7 @@ class OverviewView extends StatelessWidget {
         // Top 8 Match Rating Bar Chart
         if (top8Ratings.isNotEmpty)
           ChartCard(
-            title: 'Top 8 Spieler – Match Rating v1 (0–100)',
+            title: 'Top 8 Spieler – Match Rating v1 (0–100)$oppLabel',
             subtitle:
                 '4 gewichtete Säulen: 40% Scoring (>170) • 30% Functional Double • 20% Clutch • 10% Konstanz',
             height: 230,
@@ -224,7 +254,8 @@ class OverviewView extends StatelessWidget {
                   children: [
                     const Text(
                       'Top 5 Matches (MEQS 0–100)',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                      style:
+                          TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                     ),
                     TextButton(
                       onPressed: () => onJumpToWorkspace(4),
@@ -237,6 +268,7 @@ class OverviewView extends StatelessWidget {
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
+                    onTap: () => onJumpToWorkspace(4),
                     title: Text(
                       '${m['player1_name']} ${m['player1_legs']}:${m['player2_legs']} ${m['player2_name']}',
                       style: const TextStyle(fontWeight: FontWeight.w600),

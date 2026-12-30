@@ -1,17 +1,25 @@
-/// Workspace 4: Big-Game Intelligence (BGPS, Giant-Slayer vs. Banana-Skin
-/// Scatter Quadrant, and Ally Pally Boost).
+/// Workspace 4: Big-Game Intelligence (Solo-Only BGPS, Giant-Slayer vs.
+/// Banana-Skin Scatter Quadrant, and Ally Pally Boost).
 library;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../../data/studio_filters.dart';
 import '../../data/studio_repository.dart';
 import '../theme.dart';
 import '../widgets/cockpit_widgets.dart';
+import '../widgets/formula_sheet.dart';
 
 class BigGameView extends StatelessWidget {
-  const BigGameView({super.key, required this.bundle});
+  const BigGameView({
+    super.key,
+    required this.bundle,
+    required this.filters,
+  });
+
   final StudioBundle bundle;
+  final StudioFilters filters;
 
   Color _archetypeColor(String archetype) {
     if (archetype.contains('Unstoppable')) return CockpitColors.accentSky;
@@ -22,7 +30,17 @@ class BigGameView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = bundle.listOf('big_game_scores');
+    // Strictly exclude pair / World Cup teams containing '/' (Solo-only).
+    final rows = bundle
+        .listOf('big_game_scores')
+        .where((r) => !StudioBundle.asStr(r['name']).contains('/'))
+        .where(
+          (r) =>
+              filters.minMatches <= 0 ||
+              StudioBundle.asInt(r['tv_matches']) >= filters.minMatches,
+        )
+        .toList();
+
     final scatterRows = rows
         .where(
           (r) =>
@@ -34,17 +52,22 @@ class BigGameView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const SectionHeader(
-          kicker: 'Point-in-Time TV-Intelligenz (2015–2026)',
+        SectionHeader(
+          kicker: 'Point-in-Time TV-Intelligenz (Solo-Only • 2015–2026)',
           title: 'Big-Game Score (BGPS) & Giant-Slayer Quadrant',
           subtitle:
-              'X-Achse: Wins-over-Expected gegen Point-in-Time Top-16 (pp) • Y-Achse: Banana-Skin-Schockrate (%) als klarer Favorit.',
+              'Nur Einzelspieler (ohne World-Cup-Paare) • X: WoE vs. PiT Top-16 (pp) • Y: Banana-Skin-Schockrate (%).',
+          onShowFormulas: () => showFormulaSheet(
+            context,
+            title: 'Big-Game Intelligence',
+            entries: StudioFormulas.bigGame,
+          ),
         ),
         const SizedBox(height: 14),
 
         if (scatterRows.isNotEmpty)
           ChartCard(
-            title: 'Giant-Slayer vs. Banana-Skin Quadrant',
+            title: 'Giant-Slayer vs. Banana-Skin Quadrant (${rows.length} Solo-Spieler)',
             subtitle:
                 'Rechts unten = Elite (schlägt Top-16 & verliert kaum Favoriten-Spiele)',
             height: 260,
@@ -130,7 +153,6 @@ class BigGameView extends StatelessWidget {
           ),
         const SizedBox(height: 10),
 
-        // Legend
         const Wrap(
           spacing: 10,
           runSpacing: 6,
