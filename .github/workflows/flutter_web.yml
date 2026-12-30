@@ -97,7 +97,12 @@ jobs:
           cache: true
 
       - name: Generate Android scaffold if needed
-        run: flutter create . --platforms=android --project-name darts_cockpit
+        run: |
+          flutter create . --platforms=android --project-name darts_cockpit
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>|' "$MANIFEST"
+          fi
 
       - name: Build Release APK
         env:
