@@ -46,7 +46,7 @@ def _clean_value(v: Any) -> Any:
     if isinstance(v, float):
         if math.isnan(v) or math.isinf(v):
             return None
-        return round(v, 4)
+        return round(v, 3)
     if isinstance(v, (date, datetime)):
         return v.isoformat()
     if isinstance(v, (list, tuple)):
@@ -78,7 +78,10 @@ def open_silver_duckdb() -> duckdb.DuckDBPyConnection:
     return con
 
 
-def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
+def build_studio_snapshots(
+    con: duckdb.DuckDBPyConnection,
+    refresh_wm: bool = False,
+) -> list[dict[str, Any]]:
     """Erzeugt alle kuratierten Studio-Snapshots fuer Mobile & Web."""
     snapshots: list[dict[str, Any]] = []
 
@@ -95,11 +98,11 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
         )
 
     # 1. Match Rating v1 (4 Saeulen)
-    df_rating = player_match_rating_v1(con, min_visits=30, min_matches=1)
-    add("match_rating_v1", "Match Rating v1 (4 Saeulen)", "spieler_dna", _df_to_records(df_rating, 60))
+    df_rating = player_match_rating_v1(con, min_visits=20, min_matches=1)
+    add("match_rating_v1", "Match Rating v1 (4 Saeulen)", "spieler_dna", _df_to_records(df_rating, 64))
 
-    # 2. Match-Ranking (MEQS 0-100)
-    df_meqs = rank_matches_by_excitement(con, limit=60)
+    # 2. Match-Ranking (MEQS 0-100) — ALLE Matches (inkl. Schindler vs. Ratajski!)
+    df_meqs = rank_matches_by_excitement(con, limit=1000)
     meqs_cols = [
         c
         for c in [
@@ -107,8 +110,12 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
             "match_date",
             "tournament",
             "stage",
+            "is_major",
+            "is_televised",
             "player1_name",
+            "player1_rank",
             "player2_name",
+            "player2_rank",
             "player1_legs",
             "player2_legs",
             "player1_avg",
@@ -130,10 +137,11 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
         ]
         if c in df_meqs.columns
     ]
-    add("match_ranking", "Match-Ranking (MEQS 0-100)", "match_ranking", _df_to_records(df_meqs.select(meqs_cols), 60))
+    add("match_ranking", "Match-Ranking (MEQS 0-100)", "match_ranking", _df_to_records(df_meqs.select(meqs_cols)))
 
-    # 3. Big-Game Intelligence (BGPS, Giant-Slayer vs. Banana-Skin)
+    # 3. Big-Game Intelligence (BGPS) — NUR Solo-Spieler (keine World-Cup-Paare mit '/')
     df_bg = big_game_player_scores(con, start_year=2015, end_year=2026, min_matches=15)
+    df_bg = df_bg.filter(~pl.col("name").str.contains("/"))
     bg_cols = [
         c
         for c in [
@@ -151,11 +159,11 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
         ]
         if c in df_bg.columns
     ]
-    add("big_game_scores", "Big-Game Intelligence (BGPS)", "big_game", _df_to_records(df_bg.select(bg_cols), 50))
+    add("big_game_scores", "Big-Game Intelligence (BGPS Solo)", "big_game", _df_to_records(df_bg.select(bg_cols), 80))
 
     # 4. Champion DNA
     try:
-        df_dna = champion_dna_analysis(con, seasons=[2025, 2026], max_world_rank=40, min_matches=5, min_est_avg=80.0)
+        df_dna = champion_dna_analysis(con, seasons=[2025, 2026], max_world_rank=64, min_matches=5, min_est_avg=80.0)
         dna_cols = [
             c
             for c in [
@@ -176,22 +184,45 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
             ]
             if c in df_dna.columns
         ]
-        add("champion_dna", "Champion DNA (2025-2026)", "spieler_dna", _df_to_records(df_dna.select(dna_cols), 40))
+        add("champion_dna", "Champion DNA (2025-2026)", "spieler_dna", _df_to_records(df_dna.select(dna_cols), 64))
     except (duckdb.Error, ValueError, KeyError, OSError):
         add("champion_dna", "Champion DNA (2025-2026)", "spieler_dna", [])
 
-    # 5. Gegner-Effekt, Functional Double, Pressure & Punish
+    # 5. Gegner-Effekt, Functional Double, Pressure & Punish (Alle Gegner)
     df_opp = opponent_over_underperformance(con, min_matches=3)
-    add("opponent_effect", "Gegner Over-/Underperformance", "gegner_druck", _df_to_records(df_opp, 60))
+    add("opponent_effect", "Gegner Over-/Underperformance", "gegner_druck", _df_to_records(df_opp, 64))
 
     df_fd = functional_double_rate(con, min_double_visits=10)
-    add("functional_double", "Functional vs. Classical Double%", "gegner_druck", _df_to_records(df_fd, 60))
+    add("functional_double", "Functional vs. Classical Double%", "gegner_druck", _df_to_records(df_fd, 64))
 
     df_press = pressure_checkout_summary(con, min_pressure_visits=5)
-    add("pressure_checkout", "Checkout unter Druck", "gegner_druck", _df_to_records(df_press, 60))
+    add("pressure_checkout", "Checkout unter Druck", "gegner_druck", _df_to_records(df_press, 64))
 
     df_punish = punish_after_opponent_missed_double(con, min_punish_double_visits=5)
-    add("punish_missed_double", "Punish-Checkout nach Gegner-Doppelfehler", "gegner_druck", _df_to_records(df_punish, 60))
+    add("punish_missed_double", "Punish-Checkout nach Gegner-Doppelfehler", "gegner_druck", _df_to_records(df_punish, 64))
+
+    # 5b. Exakte Gegner-Ranglisten-Slices (Top 8, Top 16, Top 32) fuer echte Visit-Level-Filterung
+    opp_slices: dict[str, dict[str, Any]] = {}
+    for rk in (8, 16, 32):
+        key = f"top{rk}"
+        opp_slices[key] = {
+            "match_rating_v1": _df_to_records(
+                player_match_rating_v1(con, min_visits=10, min_matches=1, max_opp_rank=rk), 40
+            ),
+            "opponent_effect": _df_to_records(
+                opponent_over_underperformance(con, min_matches=2, max_opp_rank=rk), 40
+            ),
+            "functional_double": _df_to_records(
+                functional_double_rate(con, min_double_visits=5, max_opp_rank=rk), 40
+            ),
+            "pressure_checkout": _df_to_records(
+                pressure_checkout_summary(con, min_pressure_visits=3, max_opp_rank=rk), 40
+            ),
+            "punish_missed_double": _df_to_records(
+                punish_after_opponent_missed_double(con, min_punish_double_visits=3, max_opp_rank=rk), 40
+            ),
+        }
+    add("opp_rank_slices", "Exakte Gegner-Ranglisten-Slices (Top 8/16/32)", "gegner_druck", opp_slices)
 
     # 6. Gesamtstats & PDC Open Data
     try:
@@ -207,7 +238,7 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
         add("global_doubles", "Doppelfelder-Leaderboard (PDC)", "gesamtstats", [])
 
     df_co = global_checkout_leaderboard(con, min_score=100, max_score=170, min_visits=50)
-    add("global_checkouts", "High-Checkout Leaderboard (100+)", "gesamtstats", _df_to_records(df_co, 40))
+    add("global_checkouts", "High-Checkout Leaderboard (100+)", "gesamtstats", _df_to_records(df_co, 50))
 
     try:
         df_ll = global_leg_length_distribution(con)
@@ -250,9 +281,9 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
     )
     add("open_order_of_merit", "PDC Order of Merit (Top 64)", "pdc_open", _df_to_records(df_oom, 64))
 
-    # 8. WM 2027 Live Engine
+    # 8. WM 2027 Live Engine — ALLE Sessions & ALLE Matches inkl. 5 Saeulen
     try:
-        wm_data = fetch_and_cache_wm_2027(force_refresh=False)
+        wm_data = fetch_and_cache_wm_2027(force_refresh=refresh_wm)
         df_avg_lkp = query_pl(
             con,
             """
@@ -270,6 +301,7 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
         wm_m_cols = [
             c
             for c in [
+                "session_id",
                 "session_name",
                 "date",
                 "round",
@@ -277,17 +309,24 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
                 "player2",
                 "sets_p1",
                 "sets_p2",
+                "set_scores_str",
                 "avg_p1",
                 "avg_p2",
                 "parity_avg",
                 "total_legs",
+                "set_deciders",
                 "upset",
                 "match_score",
+                "pillar_suspense",
+                "pillar_leg_drama",
+                "pillar_quality",
+                "pillar_highlights",
+                "pillar_prestige",
             ]
             if c in df_wm_matches.columns
         ]
-        add("wm_2027_sessions", "WM 2027 Session-Ranking", "wm_2027", _df_to_records(df_wm_sess, 25))
-        add("wm_2027_matches", "WM 2027 Matches", "wm_2027", _df_to_records(df_wm_matches.select(wm_m_cols), 50))
+        add("wm_2027_sessions", "WM 2027 Session-Ranking", "wm_2027", _df_to_records(df_wm_sess))
+        add("wm_2027_matches", "WM 2027 Matches", "wm_2027", _df_to_records(df_wm_matches.select(wm_m_cols)))
     except (duckdb.Error, ValueError, KeyError, OSError):
         add("wm_2027_sessions", "WM 2027 Session-Ranking", "wm_2027", [])
         add("wm_2027_matches", "WM 2027 Matches", "wm_2027", [])
@@ -316,12 +355,13 @@ def export_snapshots_sql(snapshots: list[dict[str, Any]], out_path: Path) -> Non
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Publish Darts Analytics Studio Gold snapshots to Supabase.")
-    parser.add_argument("--export-sql", type=Path, default=None, help="Optional: export upsert SQL to file instead of HTTP push.")
+    parser.add_argument("--export-sql", type=Path, default=None, help="Optional: export upsert SQL to file.")
+    parser.add_argument("--refresh-wm", action="store_true", help="Fetch latest WM 2027 matches live from dartn.de.")
     args = parser.parse_args()
 
     con = open_silver_duckdb()
     try:
-        snapshots = build_studio_snapshots(con)
+        snapshots = build_studio_snapshots(con, refresh_wm=args.refresh_wm)
     finally:
         con.close()
 
