@@ -52,7 +52,8 @@ jobs:
           flutter build web --release \
             --base-href "/${{ github.event.repository.name }}/" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
 
       - name: Upload downloadable Web ZIP artifact
         uses: actions/upload-artifact@v4
@@ -112,7 +113,8 @@ jobs:
           flutter pub get
           flutter build apk --release \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
           cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/darts-cockpit.apk
 
       - name: Upload Android APK artifact
@@ -125,10 +127,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          NOTES="Direct Android APK install link built automatically from main.
+          BUILD_NUMBER: ${{ github.run_number }}"
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest build/app/outputs/flutter-apk/darts-cockpit.apk --clobber
+            gh release edit latest --notes "$NOTES"
           else
             gh release create latest build/app/outputs/flutter-apk/darts-cockpit.apk \
-              --title "Darts Cockpit (Latest Android APK)" \
-              --notes "Direct Android APK install link built automatically from main."
+              --title "Darts Analytics Studio (Latest Android APK)" \
+              --notes "$NOTES"
           fi
