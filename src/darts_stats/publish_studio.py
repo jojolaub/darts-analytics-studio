@@ -177,7 +177,7 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
             if c in df_dna.columns
         ]
         add("champion_dna", "Champion DNA (2025-2026)", "spieler_dna", _df_to_records(df_dna.select(dna_cols), 40))
-    except Exception:
+    except (duckdb.Error, ValueError, KeyError, OSError):
         add("champion_dna", "Champion DNA (2025-2026)", "spieler_dna", [])
 
     # 5. Gegner-Effekt, Functional Double, Pressure & Punish
@@ -197,13 +197,13 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
     try:
         tour_kpis = global_tour_summary_kpis(con)
         add("global_tour_kpis", "Tour-weite KPIs", "gesamtstats", _clean_value(tour_kpis))
-    except Exception:
+    except (duckdb.Error, ValueError, KeyError, OSError):
         add("global_tour_kpis", "Tour-weite KPIs", "gesamtstats", {})
 
     try:
         df_dbl = global_doubles_leaderboard(con, season=None, min_attempts=200)
         add("global_doubles", "Doppelfelder-Leaderboard (PDC)", "gesamtstats", _df_to_records(df_dbl, 30))
-    except Exception:
+    except (duckdb.Error, ValueError, KeyError, OSError):
         add("global_doubles", "Doppelfelder-Leaderboard (PDC)", "gesamtstats", [])
 
     df_co = global_checkout_leaderboard(con, min_score=100, max_score=170, min_visits=50)
@@ -212,13 +212,13 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
     try:
         df_ll = global_leg_length_distribution(con)
         add("global_leg_lengths", "Leg-Laengen-Verteilung (Darts)", "gesamtstats", _df_to_records(df_ll, 30))
-    except Exception:
+    except (duckdb.Error, ValueError, KeyError, OSError):
         add("global_leg_lengths", "Leg-Laengen-Verteilung (Darts)", "gesamtstats", [])
 
     try:
         df_trends = global_season_trends(con)
         add("global_season_trends", "Tour-Saison-Trends", "gesamtstats", _df_to_records(df_trends, 30))
-    except Exception:
+    except (duckdb.Error, ValueError, KeyError, OSError):
         add("global_season_trends", "Tour-Saison-Trends", "gesamtstats", [])
 
     # 7. Empirische PDC Checkout-Kurve (2..170) & Order of Merit
@@ -288,7 +288,7 @@ def build_studio_snapshots(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any
         ]
         add("wm_2027_sessions", "WM 2027 Session-Ranking", "wm_2027", _df_to_records(df_wm_sess, 25))
         add("wm_2027_matches", "WM 2027 Matches", "wm_2027", _df_to_records(df_wm_matches.select(wm_m_cols), 50))
-    except Exception:
+    except (duckdb.Error, ValueError, KeyError, OSError):
         add("wm_2027_sessions", "WM 2027 Session-Ranking", "wm_2027", [])
         add("wm_2027_matches", "WM 2027 Matches", "wm_2027", [])
 
