@@ -1,5 +1,5 @@
-/// Reusable Dark-Blue Broadcast Cockpit UI widgets (KPI cards, section headers,
-/// progress bars, and chart containers) for Darts Analytics Studio.
+/// Reusable Dark-Blue Broadcast Cockpit UI widgets (clickable KPI cards,
+/// section headers with formula button, progress bars, and chart containers).
 library;
 
 import 'package:flutter/material.dart';
@@ -13,16 +13,18 @@ class HeroKpiCard extends StatelessWidget {
     required this.value,
     this.subtitle,
     this.accentColor = CockpitColors.accentSky,
+    this.onTap,
   });
 
   final String label;
   final String value;
   final String? subtitle;
   final Color accentColor;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final content = Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: CockpitColors.bgSurface,
@@ -33,14 +35,28 @@ class HeroKpiCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.9,
-              color: CockpitColors.textSecondary,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.9,
+                    color: CockpitColors.textSecondary,
+                  ),
+                ),
+              ),
+              if (onTap != null)
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 11,
+                  color: accentColor.withValues(alpha: 0.8),
+                ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(
@@ -66,6 +82,18 @@ class HeroKpiCard extends StatelessWidget {
         ],
       ),
     );
+
+    if (onTap == null) return content;
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: content,
+      ),
+    );
   }
 }
 
@@ -75,34 +103,68 @@ class SectionHeader extends StatelessWidget {
     required this.kicker,
     required this.title,
     this.subtitle,
+    this.onShowFormulas,
   });
 
   final String kicker;
   final String title;
   final String? subtitle;
+  final VoidCallback? onShowFormulas;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          kicker.toUpperCase(),
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.1,
-            color: CockpitColors.accentSky,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w700,
-            color: CockpitColors.textPrimary,
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    kicker.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.1,
+                      color: CockpitColors.accentSky,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: CockpitColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (onShowFormulas != null) ...[
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: onShowFormulas,
+                style: OutlinedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  minimumSize: const Size(0, 32),
+                  side: BorderSide(
+                    color: CockpitColors.accentSky.withValues(alpha: 0.45),
+                  ),
+                  foregroundColor: CockpitColors.accentSky,
+                ),
+                icon: const Icon(Icons.functions_rounded, size: 15),
+                label: const Text(
+                  'Formeln',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ],
         ),
         if (subtitle != null) ...[
           const SizedBox(height: 4),
