@@ -2,6 +2,7 @@ import 'package:darts_cockpit/data/studio_filters.dart';
 import 'package:darts_cockpit/data/studio_repository.dart';
 import 'package:darts_cockpit/data/update_service.dart';
 import 'package:darts_cockpit/main.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -148,6 +149,9 @@ void main() {
   testWidgets(
       'Overview KPIs jump to workspaces, Big-Game excludes pair teams, and Formulas open',
       (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
     await tester.pumpWidget(
       const DartsAnalyticsStudioApp(initialBundle: sampleBundle),
     );
@@ -158,7 +162,9 @@ void main() {
     expect(find.text('Clayton/Price (WAL)'), findsNothing);
 
     // Tapping Big-Game KPI card navigates directly to Big-Game view
-    await tester.tap(find.text('BIG-GAME #1 (SOLO)'));
+    final bgCard = find.text('BIG-GAME #1 (SOLO)');
+    await tester.ensureVisible(bgCard);
+    await tester.tap(bgCard);
     await tester.pumpAndSettle();
     expect(
       find.text('Big-Game Score (BGPS) & Giant-Slayer Quadrant'),
@@ -168,7 +174,9 @@ void main() {
     expect(find.text('Luke Littler'), findsOneWidget);
 
     // Tapping Formeln opens the mathematical methodology bottom sheet
-    await tester.tap(find.text('Formeln'));
+    final formelnBtn = find.text('Formeln');
+    await tester.ensureVisible(formelnBtn);
+    await tester.tap(formelnBtn);
     await tester.pumpAndSettle();
     expect(
       find.text('Mathematik & Methodik • Big-Game Intelligence'),
